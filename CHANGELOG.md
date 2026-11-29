@@ -20,6 +20,69 @@ Each release lists its changes under these headings:
 
 ## Unreleased
 
+## 1.0.71 — 2026-11-29
+
+### Added
+
+- `calculate_esp_drive`: One drive (ESP motor or surface electric motor with its VSD, transformer, cable and cooling) at a shaft demand: load, current, voltages, losses, surface power, housing and winding temperatures.
+- `calculate_hydrocyclone`: Deoiling hydrocyclone: calibrated inlet and outlet losses with a corrected grade curve or a reduced migration model, closed by the exact carrier-water split; recoveries, outlet oil-in-water, cut sizes and port pressures.
+- `forecast_material_balance`: forecast a field of tanks beyond its production
+  history. Each zone is given dates with either its rates, from which the tank
+  pressure follows, or its reservoir pressure, from which the production
+  follows. The gas-oil ratio and water cut come from the tank's fractional flow
+  where the zone gives relative permeability curves, and from the last interval
+  of its history otherwise.
+- `match_material_balance`: match a field of tanks to measured reservoir
+  pressures. Zone and connection properties move between limits in an
+  interior-point least-squares search, and the result carries standard errors
+  and correlations.
+- `run_material_balance` takes gas tanks: a zone whose first tank fluid is a gas
+  is sized by `giip`, and `condensate_gas_ratio` gives the condensate it
+  carries. Results add `z_factor`, `p_over_z`, `condensate_gas_ratio`,
+  `gas_equivalent_produced` and `gas_equivalent_in_place`.
+- `run_material_balance` takes compositional tanks: a zone with a `composition`
+  is flashed on a cubic equation of state at each pressure, so condensate that
+  drops out below the dew point stays in the tank. With both `giip` and
+  `stoiip` the zone is a gas over an oil leg in equilibrium with it.
+- `run_material_balance`: any zone takes `formation_compressibility_table` and
+  `associated_water_ratio`, for an overpressured or compacting reservoir.
+- `run_material_balance`: zones take an `aquifer` (Fetkovich, Carter-Tracy or
+  van Everdingen-Hurst), and `connections` between zones are transmissibilities
+  through which each phase flows down its own potential. Zones take
+  `residual_oil_saturation`, `critical_gas_saturation` and
+  `relative_permeability`.
+- `analyze_material_balance` takes `method: "history"`: given a field with
+  measured pressures, it returns per zone the plot columns at those pressures
+  and the fitted lines (Havlena-Odeh, Campbell, gas cap, water drive, p/Z,
+  corrected p/Z, Roach, Cole). The methods `gas_cap`, `campbell`, `cole`,
+  `water_drive`, `overpressured_gas_pz` and `roach` fit one line over columns
+  you supply.
+- `welltest_deconvolve`: Pressure-rate deconvolution (von Schroeter) of a multi-rate history into the well's constant-unit-rate response and its derivative, with the initial pressure, regularisation by the discrepancy principle, per-period misfits and regime identification of the result.
+- `welltest_detect`: Shut-in, falloff, drawdown and injection detection: every candidate with onset, features, score, class and reason codes.
+- `welltest_diagnose`: Pressure change and Bourdet derivative of a measured buildup or drawdown against the superposition time, with a semilog line (k, skin, p*) and the radius of investigation.
+- `welltest_fit`: Bounded Levenberg–Marquardt regression of a pressure-transient model on measured data with calibrated 95% intervals, correlations and residual diagnostics.
+- `welltest_qc`: Gauge quality control: resolution, noise floor, spikes, gaps, frozen stretches, out-of-range samples; nothing dropped.
+- `welltest_rta_diagnose`: Rate-transient diagnostics of a production history: material-balance time, Blasingame and NPI integrals and derivatives, Agarwal-Gardner coordinates, flowing material balance (pore volume, in place) and an Arps decline with P10/P50/P90 forecast.
+- `welltest_rta_fit`: Match the reservoir model to the whole production history (variable rate, variable pressure) by superposition; returns the fitted parameters with intervals and the model pressure at the fitted samples.
+- `welltest_rta_forecast`: Constant-pressure production forecast from the fitted reservoir model, honouring the pressure history by superposition, with P10/P50/P90 bands from the fit covariance.
+- `welltest_simulate`: Forward pressure-transient model of one well for a rate history: Laplace-domain composition of reservoir, well, boundary, skin and storage, superposed in time.
+- `welltest_static_pressure`: p* by Horner on the radial plateau, average drainage pressure (MBH through the model, or Dietz), shut-in pressure at a reference elapsed time.
+- `welltest_surveillance_review`: Record the engineer's accept-or-reject decision on a needs_review event; returns the chained snapshot.
+- `welltest_surveillance_step`: One pass of the time-lapse well-test loop: detect, synchronise, fit against the reference, decide, notify; returns the chained snapshot.
+- `welltest_sync_rates`: Step rate history aligned to an event: zero from t0, full detail before it, earlier history merged with volume conserved.
+
+### Fixed
+
+- `run_material_balance` gave wrong pressures below the bubble point: the
+  solution gas-oil ratio was held at its initial value. It now follows the
+  pressure, and gas that comes out of solution is free gas in the tank.
+  Pressures above the bubble point also change, by up to about 1 MPa on the
+  cases checked.
+
+### Docs
+
+- New guide: [Material balance](docs/guides/material-balance.md).
+
 ## 1.0.65 — 2026-11-14
 
 The clients now take the engine's version number: this release was generated

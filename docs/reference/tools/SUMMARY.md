@@ -7,6 +7,7 @@
 - [Pipelines](pipeline.md)
 - [Transient pipe flow](transient.md)
 - [Flow assurance](flow_assurance.md)
+- [Well testing (pressure transient analysis)](well_test.md)
 - [Equipment (rotating)](equipment.md)
 - [Thermal equipment](thermal.md)
 - [Fluid properties](fluid.md)

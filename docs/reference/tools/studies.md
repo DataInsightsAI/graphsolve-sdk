@@ -59,7 +59,7 @@ Aggregate analog wells into a probabilistic type well: P10/P50/P90 EUR, probabil
 
 ## `analyze_material_balance`
 
-Straight-line material-balance diagnostics: gas p/Z → OGIP, or Havlena-Odeh F-vs-Et → STOIIP/GIIP, with R² and drive-support intercept.
+Straight-line material-balance tables and fits: from a field's measured pressures (Havlena-Odeh, Campbell, gas cap, water drive, p/Z, corrected p/Z, Roach, Cole), or one line over supplied columns.
 
 **Price:** Costs 2 credits.
 
@@ -69,9 +69,9 @@ Straight-line material-balance diagnostics: gas p/Z → OGIP, or Havlena-Odeh F-
 
 | Name | Type | Required | Description |
 |---|---|---|---|
-| `analysis_json` | object or array of object or string | yes | Analysis request as a JSON string: `{ "method": "gas_pz", "gp": [...], "p_over_z": [...] }` or `{ "method": "havlena_odeh", "f": [...], "et": [...] }`. |
+| `analysis_json` | object or array of object or string | yes | Analysis request as a JSON string, by `method`: - `history`: `{reservoir}`, the field as `run_material_balance` takes it, with a measured `reservoir_pressure` on two or more points of a history. Returns per zone a `table` of columns at the measured pressures and the `lines` that fit them. - `gas_pz`: `{gp, p_over_z}`. - `overpressured_gas_pz`: `{gp, pressure, p_over_z, effective_compressibility, initial_pressure?}`. - `roach`: `{gp, pressure, p_over_z, initial_pressure?, initial_p_over_z?}`. - `cole`: `{gp, f, eg}`. - `havlena_odeh`: `{f, et}`. - `campbell`: `{f, et}`. - `gas_cap`: `{f, eo, eg, efw?}`. - `water_drive`: `{f, et, we}`. Columns are arrays of equal length in any consistent units. |
 
-### Example: gas p/z
+### Example: every line of a gas tank from its measured pressures
 
 === "Python"
 
@@ -80,7 +80,79 @@ Straight-line material-balance diagnostics: gas p/Z → OGIP, or Havlena-Odeh F-
 
     gs = GraphSolve()
     response = gs.analyze_material_balance(
-        analysis_json="{\"method\":\"gas_pz\",\"gp\":[0,100,200,300,400],\"p_over_z\":[5000,4500,4000,3500,3000]}",
+        analysis_json={
+            "method": "history",
+            "reservoir": {
+                "connections": [],
+                "production_history": [
+                    {
+                        "data_points": [
+                            {
+                                "cumulative_gas_injected": 0.0,
+                                "cumulative_gas_produced": 0.0,
+                                "cumulative_oil_produced": 0.0,
+                                "cumulative_water_injected": 0.0,
+                                "cumulative_water_produced": 0.0,
+                                "production_date": "2015-01-01",
+                                "reservoir_pressure": 60.0
+                            },
+                            {
+                                "cumulative_gas_injected": 0.0,
+                                "cumulative_gas_produced": 2500.0,
+                                "cumulative_oil_produced": 0.0,
+                                "cumulative_water_injected": 0.0,
+                                "cumulative_water_produced": 0.0,
+                                "production_date": "2017-01-01",
+                                "reservoir_pressure": 50.23
+                            },
+                            {
+                                "cumulative_gas_injected": 0.0,
+                                "cumulative_gas_produced": 5000.0,
+                                "cumulative_oil_produced": 0.0,
+                                "cumulative_water_injected": 0.0,
+                                "cumulative_water_produced": 0.0,
+                                "production_date": "2019-01-01",
+                                "reservoir_pressure": 41.36
+                            },
+                            {
+                                "cumulative_gas_injected": 0.0,
+                                "cumulative_gas_produced": 7500.0,
+                                "cumulative_oil_produced": 0.0,
+                                "cumulative_water_injected": 0.0,
+                                "cumulative_water_produced": 0.0,
+                                "production_date": "2021-01-01",
+                                "reservoir_pressure": 33.39
+                            }
+                        ],
+                        "production_start_date": "2015-01-01",
+                        "production_zone_id": 1
+                    }
+                ],
+                "production_zones": [
+                    {
+                        "average_tank_porosity": 0.18,
+                        "average_tank_water_saturation": 0.25,
+                        "fixed_formation_compressibility": 0.003,
+                        "fixed_water_compressibility": 0.0004,
+                        "giip": 20000.0,
+                        "id": 1,
+                        "pressure": 60.0,
+                        "reference_depth": 4000.0,
+                        "tank_fluid_data": [
+                            {
+                                "fluid_type": "gas",
+                                "reference_gas_mw": 19.0
+                            },
+                            {
+                                "fluid_type": "water",
+                                "salinity": 50000.0
+                            }
+                        ],
+                        "temperature": 400.0
+                    }
+                ]
+            }
+        },
     )
     print(response["result"])
     ```
@@ -92,7 +164,79 @@ Straight-line material-balance diagnostics: gas p/Z → OGIP, or Havlena-Odeh F-
 
     const gs = new GraphSolve();
     const response = await gs.analyze_material_balance({
-        "analysis_json": "{\"method\":\"gas_pz\",\"gp\":[0,100,200,300,400],\"p_over_z\":[5000,4500,4000,3500,3000]}"
+        "analysis_json": {
+            "method": "history",
+            "reservoir": {
+                "connections": [],
+                "production_history": [
+                    {
+                        "data_points": [
+                            {
+                                "cumulative_gas_injected": 0.0,
+                                "cumulative_gas_produced": 0.0,
+                                "cumulative_oil_produced": 0.0,
+                                "cumulative_water_injected": 0.0,
+                                "cumulative_water_produced": 0.0,
+                                "production_date": "2015-01-01",
+                                "reservoir_pressure": 60.0
+                            },
+                            {
+                                "cumulative_gas_injected": 0.0,
+                                "cumulative_gas_produced": 2500.0,
+                                "cumulative_oil_produced": 0.0,
+                                "cumulative_water_injected": 0.0,
+                                "cumulative_water_produced": 0.0,
+                                "production_date": "2017-01-01",
+                                "reservoir_pressure": 50.23
+                            },
+                            {
+                                "cumulative_gas_injected": 0.0,
+                                "cumulative_gas_produced": 5000.0,
+                                "cumulative_oil_produced": 0.0,
+                                "cumulative_water_injected": 0.0,
+                                "cumulative_water_produced": 0.0,
+                                "production_date": "2019-01-01",
+                                "reservoir_pressure": 41.36
+                            },
+                            {
+                                "cumulative_gas_injected": 0.0,
+                                "cumulative_gas_produced": 7500.0,
+                                "cumulative_oil_produced": 0.0,
+                                "cumulative_water_injected": 0.0,
+                                "cumulative_water_produced": 0.0,
+                                "production_date": "2021-01-01",
+                                "reservoir_pressure": 33.39
+                            }
+                        ],
+                        "production_start_date": "2015-01-01",
+                        "production_zone_id": 1
+                    }
+                ],
+                "production_zones": [
+                    {
+                        "average_tank_porosity": 0.18,
+                        "average_tank_water_saturation": 0.25,
+                        "fixed_formation_compressibility": 0.003,
+                        "fixed_water_compressibility": 0.0004,
+                        "giip": 20000.0,
+                        "id": 1,
+                        "pressure": 60.0,
+                        "reference_depth": 4000.0,
+                        "tank_fluid_data": [
+                            {
+                                "fluid_type": "gas",
+                                "reference_gas_mw": 19.0
+                            },
+                            {
+                                "fluid_type": "water",
+                                "salinity": 50000.0
+                            }
+                        ],
+                        "temperature": 400.0
+                    }
+                ]
+            }
+        }
     });
     console.log(response.result);
     ```
@@ -106,7 +250,79 @@ Straight-line material-balance diagnostics: gas p/Z → OGIP, or Havlena-Odeh F-
     let gs = GraphSolve::new()?;
     let response = gs
         .call("analyze_material_balance", &json!({
-            "analysis_json": "{\"method\":\"gas_pz\",\"gp\":[0,100,200,300,400],\"p_over_z\":[5000,4500,4000,3500,3000]}"
+            "analysis_json": {
+                "method": "history",
+                "reservoir": {
+                    "connections": [],
+                    "production_history": [
+                        {
+                            "data_points": [
+                                {
+                                    "cumulative_gas_injected": 0.0,
+                                    "cumulative_gas_produced": 0.0,
+                                    "cumulative_oil_produced": 0.0,
+                                    "cumulative_water_injected": 0.0,
+                                    "cumulative_water_produced": 0.0,
+                                    "production_date": "2015-01-01",
+                                    "reservoir_pressure": 60.0
+                                },
+                                {
+                                    "cumulative_gas_injected": 0.0,
+                                    "cumulative_gas_produced": 2500.0,
+                                    "cumulative_oil_produced": 0.0,
+                                    "cumulative_water_injected": 0.0,
+                                    "cumulative_water_produced": 0.0,
+                                    "production_date": "2017-01-01",
+                                    "reservoir_pressure": 50.23
+                                },
+                                {
+                                    "cumulative_gas_injected": 0.0,
+                                    "cumulative_gas_produced": 5000.0,
+                                    "cumulative_oil_produced": 0.0,
+                                    "cumulative_water_injected": 0.0,
+                                    "cumulative_water_produced": 0.0,
+                                    "production_date": "2019-01-01",
+                                    "reservoir_pressure": 41.36
+                                },
+                                {
+                                    "cumulative_gas_injected": 0.0,
+                                    "cumulative_gas_produced": 7500.0,
+                                    "cumulative_oil_produced": 0.0,
+                                    "cumulative_water_injected": 0.0,
+                                    "cumulative_water_produced": 0.0,
+                                    "production_date": "2021-01-01",
+                                    "reservoir_pressure": 33.39
+                                }
+                            ],
+                            "production_start_date": "2015-01-01",
+                            "production_zone_id": 1
+                        }
+                    ],
+                    "production_zones": [
+                        {
+                            "average_tank_porosity": 0.18,
+                            "average_tank_water_saturation": 0.25,
+                            "fixed_formation_compressibility": 0.003,
+                            "fixed_water_compressibility": 0.0004,
+                            "giip": 20000.0,
+                            "id": 1,
+                            "pressure": 60.0,
+                            "reference_depth": 4000.0,
+                            "tank_fluid_data": [
+                                {
+                                    "fluid_type": "gas",
+                                    "reference_gas_mw": 19.0
+                                },
+                                {
+                                    "fluid_type": "water",
+                                    "salinity": 50000.0
+                                }
+                            ],
+                            "temperature": 400.0
+                        }
+                    ]
+                }
+            }
         }))
         .await?;
     println!("{:?}", response.result);
@@ -332,6 +548,190 @@ History-match a decline model (Arps / mod-hyperbolic / Duong / SEPD / PLE) to a 
     println!("{:?}", response.result);
     ```
 
+## `forecast_material_balance`
+
+Forecast a field of tanks beyond its history: rates in and pressures out, or pressures in and production out, with the gas-oil ratio and water cut from the tank's fractional flow or its last history.
+
+**Price:** Costs 100 credits, plus 1 per 100 ms beyond the first 10 s of compute.
+
+**In each client:** [Python](../python.md#graphsolve.GraphSolve.forecast_material_balance) · [TypeScript](../typescript/api/classes/GraphSolve.md#forecast_material_balance) · [Rust](https://docs.rs/graphsolve/latest/graphsolve/struct.GraphSolve.html#method.forecast_material_balance)
+
+### Parameters
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `reservoir_json` | object or array of object or string | yes | The reservoir-system definition of `run_material_balance` (`production_zones`, `connections`, `production_history`) with a `forecast` list, one entry per zone to forecast: `{production_zone_id, points, phase_split?, production_start_date?}`. - `points`: the forecast's dates in time order, after the last date of the zone's history and of the histories of the zones connected to it. Each is `{production_date, ...}` with either `reservoir_pressure` [MPa], the tank pressure at the date, from which the production follows; or one or more of `oil_rate`, `gas_rate` and `water_rate` [Sm³/day], averages over the interval that ends at the date, from which the pressure follows. A zone may mix the two from one date to the next. Optional `water_injection_rate` and `gas_injection_rate` [Sm³/day] on either kind of point. - `phase_split`: how the zone's oil, gas and water are produced together. `"fractional_flow"` takes each reservoir phase in proportion to its mobility kr/μ at the tank's saturations, with the zone's `relative_permeability`, `residual_oil_saturation` and `critical_gas_saturation`, so the gas-oil ratio and water cut move with the tank. `"history"` keeps the proportions of the last interval of the zone's production history. Default `fractional_flow` for a zone that gives `relative_permeability` (or has no production history), `history` otherwise. - `production_start_date`: for a zone with no production history, which is then forecast from its initial state. With rates, the phases given are produced as given and the others follow from the split, in proportion to the first of oil, gas and water that is given. With a pressure, the pressure runs in a straight line from the date before, and the production is what brings the tank to it; connected zones are solved together. A pressure the tank is already below with nothing produced cannot be met: the zone produces nothing there and `warnings` says so. The result is `run_material_balance`'s, every zone by date, with the forecast's dates after the history's and flagged `forecast: true`. A forecast point adds `producing_gas_oil_ratio` [Sm³/Sm³] and `water_cut` over the interval that ends at it; its `average_*` rates [Sm³/day] and cumulatives are the forecast production. |
+
+### Example: gas tank brought to given pressures from its initial state
+
+=== "Python"
+
+    ```python
+    from graphsolve import GraphSolve
+
+    gs = GraphSolve()
+    response = gs.forecast_material_balance(
+        reservoir_json={
+            "connections": [],
+            "forecast": [
+                {
+                    "points": [
+                        {
+                            "production_date": "2027-01-01",
+                            "reservoir_pressure": 38.0
+                        },
+                        {
+                            "production_date": "2030-01-01",
+                            "reservoir_pressure": 30.0
+                        }
+                    ],
+                    "production_start_date": "2025-01-01",
+                    "production_zone_id": 1
+                }
+            ],
+            "production_history": [],
+            "production_zones": [
+                {
+                    "average_tank_porosity": 0.18,
+                    "average_tank_water_saturation": 0.25,
+                    "condensate_gas_ratio": 0.0002,
+                    "fixed_formation_compressibility": 0.001,
+                    "fixed_water_compressibility": 0.0004,
+                    "giip": 20000.0,
+                    "id": 1,
+                    "pressure": 45.0,
+                    "reference_depth": 3500.0,
+                    "tank_fluid_data": [
+                        {
+                            "fluid_type": "gas",
+                            "reference_gas_mw": 19.5
+                        },
+                        {
+                            "fluid_type": "water",
+                            "salinity": 60000.0
+                        }
+                    ],
+                    "temperature": 390.0
+                }
+            ]
+        },
+    )
+    print(response["result"])
+    ```
+
+=== "TypeScript"
+
+    ```ts
+    import { GraphSolve } from "@graphsolve/sdk";
+
+    const gs = new GraphSolve();
+    const response = await gs.forecast_material_balance({
+        "reservoir_json": {
+            "connections": [],
+            "forecast": [
+                {
+                    "points": [
+                        {
+                            "production_date": "2027-01-01",
+                            "reservoir_pressure": 38.0
+                        },
+                        {
+                            "production_date": "2030-01-01",
+                            "reservoir_pressure": 30.0
+                        }
+                    ],
+                    "production_start_date": "2025-01-01",
+                    "production_zone_id": 1
+                }
+            ],
+            "production_history": [],
+            "production_zones": [
+                {
+                    "average_tank_porosity": 0.18,
+                    "average_tank_water_saturation": 0.25,
+                    "condensate_gas_ratio": 0.0002,
+                    "fixed_formation_compressibility": 0.001,
+                    "fixed_water_compressibility": 0.0004,
+                    "giip": 20000.0,
+                    "id": 1,
+                    "pressure": 45.0,
+                    "reference_depth": 3500.0,
+                    "tank_fluid_data": [
+                        {
+                            "fluid_type": "gas",
+                            "reference_gas_mw": 19.5
+                        },
+                        {
+                            "fluid_type": "water",
+                            "salinity": 60000.0
+                        }
+                    ],
+                    "temperature": 390.0
+                }
+            ]
+        }
+    });
+    console.log(response.result);
+    ```
+
+=== "Rust"
+
+    ```rust
+    use graphsolve::GraphSolve;
+    use serde_json::json;
+
+    let gs = GraphSolve::new()?;
+    let response = gs
+        .call("forecast_material_balance", &json!({
+            "reservoir_json": {
+                "connections": [],
+                "forecast": [
+                    {
+                        "points": [
+                            {
+                                "production_date": "2027-01-01",
+                                "reservoir_pressure": 38.0
+                            },
+                            {
+                                "production_date": "2030-01-01",
+                                "reservoir_pressure": 30.0
+                            }
+                        ],
+                        "production_start_date": "2025-01-01",
+                        "production_zone_id": 1
+                    }
+                ],
+                "production_history": [],
+                "production_zones": [
+                    {
+                        "average_tank_porosity": 0.18,
+                        "average_tank_water_saturation": 0.25,
+                        "condensate_gas_ratio": 0.0002,
+                        "fixed_formation_compressibility": 0.001,
+                        "fixed_water_compressibility": 0.0004,
+                        "giip": 20000.0,
+                        "id": 1,
+                        "pressure": 45.0,
+                        "reference_depth": 3500.0,
+                        "tank_fluid_data": [
+                            {
+                                "fluid_type": "gas",
+                                "reference_gas_mw": 19.5
+                            },
+                            {
+                                "fluid_type": "water",
+                                "salinity": 60000.0
+                            }
+                        ],
+                        "temperature": 390.0
+                    }
+                ]
+            }
+        }))
+        .await?;
+    println!("{:?}", response.result);
+    ```
+
 ## `generate_decline`
 
 Generate a decline curve (rate + cumulative) from known parameters: Arps, modified-hyperbolic, Duong, stretched-exponential (SEPD), power-law-exponential (PLE).
@@ -437,6 +837,286 @@ Draw Monte-Carlo / LHS / Sobol samples from named distributions (Normal/Uniform/
     let response = gs
         .call("generate_samples", &json!({
             "samples_json": "{\"variables\":[{\"name\":\"oil_price\",\"distribution\":{\"dist_type\":\"triangular\",\"min\":50,\"mode\":70,\"max\":95}},{\"name\":\"opex\",\"distribution\":{\"dist_type\":\"normal\",\"mean\":12,\"std_dev\":2}}],\"n_samples\":2000,\"method\":\"latin_hypercube\",\"correlations\":[{\"param_a\":\"oil_price\",\"param_b\":\"opex\",\"coefficient\":-0.4}],\"seed\":0}"
+        }))
+        .await?;
+    println!("{:?}", response.result);
+    ```
+
+## `match_material_balance`
+
+Match a field of tanks to measured reservoir pressures: zone and connection properties moved between limits by an interior-point least-squares search, with standard errors and correlations.
+
+**Price:** Costs 100 credits, plus 1 per 100 ms beyond the first 10 s of compute.
+
+**In each client:** [Python](../python.md#graphsolve.GraphSolve.match_material_balance) · [TypeScript](../typescript/api/classes/GraphSolve.md#match_material_balance) · [Rust](https://docs.rs/graphsolve/latest/graphsolve/struct.GraphSolve.html#method.match_material_balance)
+
+### Parameters
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `reservoir_json` | object or array of object or string | yes | The reservoir-system definition of `run_material_balance` (`production_zones`, `connections`, `production_history`) with a `fit` block beside them. History points carry the measured `reservoir_pressure` [MPa] to match; points without one are balanced but not matched. Connected zones are matched together. `fit`: `{parameters, observations?, constraints?, options?}`. - `parameters`: what may move. Each is a property name alone (that property of every zone with a history), or `{zone \| connection: [id, id], property, min?, max?, initial?, scale?}`, or a multiplier `{name, multiplies: [{zone \| connection, property}, ...], min?, max?}` that scales several values together. Zone properties: `stoiip`, `giip` [MMSm³], `gas_cap_ratio` (gas cap pore volume over oil pore volume; the better variable than `giip` beside `stoiip`), `pressure`, `water_saturation`, `formation_compressibility`, `water_compressibility`, `residual_oil_saturation`, `critical_gas_saturation`, `reference_depth`, `dissolved_gas_ratio`, `reference_oil_density`, `reference_gas_mw`, `salinity`, `aquifer.initial_pressure`, `aquifer.max_influx`, `aquifer.productivity_index`, `aquifer.aquifer_constant`, `aquifer.td_per_time`, and `relative_permeability.<oil\|gas\|water>.<exponent\|endpoint>`. Connection properties: `flow_coefficient`, `flow_potential_boundary`, `fluid_phase_fractions.<gas\|oil\|water>`. `min` and `max` are the limits the value stays within; without them a property takes a default range (volumes, aquifer constants and transmissibility three decades either side of the starting value). `scale` is `linear` or `log`. The starting value is the one the model gives unless `initial` is set. - `observations`: `{type: "pressure", sigma?, zone?}` sets the uncertainty of the measured pressures [MPa], default 0.1 (a history point's own `reservoir_pressure_sigma` comes first). Further measurements, each with `value` and `sigma`: `{type: "pressure_difference", zones: [a, b], date}` (a less b), `{type: "saturation", zone, phase, date}`, `{type: "influx", zone, date}` (cumulative aquifer influx), `{type: "transfer", zone, component, date}` (net oil, gas or water the zone's connections have brought it). `{type: "prior", zone \| connection, property, value, sigma}` (or `name` for a multiplier) is an independent estimate of a fitted quantity. A `date` is a `production_date` of the zone's history, or "last". - `constraints`: `{sum: [{zone, property}, ...], min?, max?}` limits the sum of properties, fitted or not; `{result: {zone, quantity, date}, min?, max?}` limits a result, `quantity` one of `reservoir_pressure`, `so`, `sg`, `sw`, `we`, `net_oil_received`, `net_gas_received`, `net_water_received`. - `options`: `{solver?, starts?, hessian?, loss?, huber_limit?, max_iterations?, tolerance?, threads?}`. `solver` is `interior_point` (default) or `levenberg_marquardt`, which fits `stoiip`, `giip` and aquifer constants of a model of one zone only and serves as a check. `starts` searches from several starting points and keeps the best. `loss` is `squared` (default) or `huber`, which holds outliers. The earlier form `{parameters: [names], bounds: {name: [lowest, highest]}, production_zone_id?, max_iterations?}` is still read. |
+
+### Example: STOIIP under a known gas cap
+
+=== "Python"
+
+    ```python
+    from graphsolve import GraphSolve
+
+    gs = GraphSolve()
+    response = gs.match_material_balance(
+        reservoir_json={
+            "connections": [],
+            "fit": {
+                "parameters": ["stoiip"]
+            },
+            "production_history": [
+                {
+                    "data_points": [
+                        {
+                            "cumulative_gas_injected": 0.0,
+                            "cumulative_gas_produced": 160.0,
+                            "cumulative_oil_produced": 1.0,
+                            "cumulative_water_injected": 0.0,
+                            "cumulative_water_produced": 0.0,
+                            "production_date": "2012-01-01",
+                            "reservoir_pressure": 22.5
+                        },
+                        {
+                            "cumulative_gas_injected": 0.0,
+                            "cumulative_gas_produced": 900.0,
+                            "cumulative_oil_produced": 5.0,
+                            "cumulative_water_injected": 0.0,
+                            "cumulative_water_produced": 0.1,
+                            "production_date": "2016-01-01",
+                            "reservoir_pressure": 20.02
+                        },
+                        {
+                            "cumulative_gas_injected": 0.0,
+                            "cumulative_gas_produced": 2100.0,
+                            "cumulative_oil_produced": 10.0,
+                            "cumulative_water_injected": 0.0,
+                            "cumulative_water_produced": 0.6,
+                            "production_date": "2020-01-01",
+                            "reservoir_pressure": 17.21
+                        },
+                        {
+                            "cumulative_gas_injected": 0.0,
+                            "cumulative_gas_produced": 3500.0,
+                            "cumulative_oil_produced": 14.0,
+                            "cumulative_water_injected": 0.0,
+                            "cumulative_water_produced": 1.5,
+                            "production_date": "2024-01-01",
+                            "reservoir_pressure": 14.82
+                        }
+                    ],
+                    "production_start_date": "2010-01-01",
+                    "production_zone_id": 1
+                }
+            ],
+            "production_zones": [
+                {
+                    "average_tank_porosity": 0.15,
+                    "average_tank_water_saturation": 0.25,
+                    "fixed_formation_compressibility": 0.00073,
+                    "fixed_water_compressibility": 0.00034,
+                    "giip": 6000.0,
+                    "id": 1,
+                    "pressure": 23.2,
+                    "reference_depth": 2500.0,
+                    "stoiip": 50.0,
+                    "tank_fluid_data": [
+                        {
+                            "dissolved_gas_ratio": 142.0,
+                            "fluid_type": "oil",
+                            "reference_gas_mw": 26.0,
+                            "reference_oil_density": 867.5
+                        },
+                        {
+                            "fluid_type": "water",
+                            "salinity": 150000.0
+                        }
+                    ],
+                    "temperature": 388.0
+                }
+            ]
+        },
+    )
+    print(response["result"])
+    ```
+
+=== "TypeScript"
+
+    ```ts
+    import { GraphSolve } from "@graphsolve/sdk";
+
+    const gs = new GraphSolve();
+    const response = await gs.match_material_balance({
+        "reservoir_json": {
+            "connections": [],
+            "fit": {
+                "parameters": ["stoiip"]
+            },
+            "production_history": [
+                {
+                    "data_points": [
+                        {
+                            "cumulative_gas_injected": 0.0,
+                            "cumulative_gas_produced": 160.0,
+                            "cumulative_oil_produced": 1.0,
+                            "cumulative_water_injected": 0.0,
+                            "cumulative_water_produced": 0.0,
+                            "production_date": "2012-01-01",
+                            "reservoir_pressure": 22.5
+                        },
+                        {
+                            "cumulative_gas_injected": 0.0,
+                            "cumulative_gas_produced": 900.0,
+                            "cumulative_oil_produced": 5.0,
+                            "cumulative_water_injected": 0.0,
+                            "cumulative_water_produced": 0.1,
+                            "production_date": "2016-01-01",
+                            "reservoir_pressure": 20.02
+                        },
+                        {
+                            "cumulative_gas_injected": 0.0,
+                            "cumulative_gas_produced": 2100.0,
+                            "cumulative_oil_produced": 10.0,
+                            "cumulative_water_injected": 0.0,
+                            "cumulative_water_produced": 0.6,
+                            "production_date": "2020-01-01",
+                            "reservoir_pressure": 17.21
+                        },
+                        {
+                            "cumulative_gas_injected": 0.0,
+                            "cumulative_gas_produced": 3500.0,
+                            "cumulative_oil_produced": 14.0,
+                            "cumulative_water_injected": 0.0,
+                            "cumulative_water_produced": 1.5,
+                            "production_date": "2024-01-01",
+                            "reservoir_pressure": 14.82
+                        }
+                    ],
+                    "production_start_date": "2010-01-01",
+                    "production_zone_id": 1
+                }
+            ],
+            "production_zones": [
+                {
+                    "average_tank_porosity": 0.15,
+                    "average_tank_water_saturation": 0.25,
+                    "fixed_formation_compressibility": 0.00073,
+                    "fixed_water_compressibility": 0.00034,
+                    "giip": 6000.0,
+                    "id": 1,
+                    "pressure": 23.2,
+                    "reference_depth": 2500.0,
+                    "stoiip": 50.0,
+                    "tank_fluid_data": [
+                        {
+                            "dissolved_gas_ratio": 142.0,
+                            "fluid_type": "oil",
+                            "reference_gas_mw": 26.0,
+                            "reference_oil_density": 867.5
+                        },
+                        {
+                            "fluid_type": "water",
+                            "salinity": 150000.0
+                        }
+                    ],
+                    "temperature": 388.0
+                }
+            ]
+        }
+    });
+    console.log(response.result);
+    ```
+
+=== "Rust"
+
+    ```rust
+    use graphsolve::GraphSolve;
+    use serde_json::json;
+
+    let gs = GraphSolve::new()?;
+    let response = gs
+        .call("match_material_balance", &json!({
+            "reservoir_json": {
+                "connections": [],
+                "fit": {
+                    "parameters": ["stoiip"]
+                },
+                "production_history": [
+                    {
+                        "data_points": [
+                            {
+                                "cumulative_gas_injected": 0.0,
+                                "cumulative_gas_produced": 160.0,
+                                "cumulative_oil_produced": 1.0,
+                                "cumulative_water_injected": 0.0,
+                                "cumulative_water_produced": 0.0,
+                                "production_date": "2012-01-01",
+                                "reservoir_pressure": 22.5
+                            },
+                            {
+                                "cumulative_gas_injected": 0.0,
+                                "cumulative_gas_produced": 900.0,
+                                "cumulative_oil_produced": 5.0,
+                                "cumulative_water_injected": 0.0,
+                                "cumulative_water_produced": 0.1,
+                                "production_date": "2016-01-01",
+                                "reservoir_pressure": 20.02
+                            },
+                            {
+                                "cumulative_gas_injected": 0.0,
+                                "cumulative_gas_produced": 2100.0,
+                                "cumulative_oil_produced": 10.0,
+                                "cumulative_water_injected": 0.0,
+                                "cumulative_water_produced": 0.6,
+                                "production_date": "2020-01-01",
+                                "reservoir_pressure": 17.21
+                            },
+                            {
+                                "cumulative_gas_injected": 0.0,
+                                "cumulative_gas_produced": 3500.0,
+                                "cumulative_oil_produced": 14.0,
+                                "cumulative_water_injected": 0.0,
+                                "cumulative_water_produced": 1.5,
+                                "production_date": "2024-01-01",
+                                "reservoir_pressure": 14.82
+                            }
+                        ],
+                        "production_start_date": "2010-01-01",
+                        "production_zone_id": 1
+                    }
+                ],
+                "production_zones": [
+                    {
+                        "average_tank_porosity": 0.15,
+                        "average_tank_water_saturation": 0.25,
+                        "fixed_formation_compressibility": 0.00073,
+                        "fixed_water_compressibility": 0.00034,
+                        "giip": 6000.0,
+                        "id": 1,
+                        "pressure": 23.2,
+                        "reference_depth": 2500.0,
+                        "stoiip": 50.0,
+                        "tank_fluid_data": [
+                            {
+                                "dissolved_gas_ratio": 142.0,
+                                "fluid_type": "oil",
+                                "reference_gas_mw": 26.0,
+                                "reference_oil_density": 867.5
+                            },
+                            {
+                                "fluid_type": "water",
+                                "salinity": 150000.0
+                            }
+                        ],
+                        "temperature": 388.0
+                    }
+                ]
+            }
         }))
         .await?;
     println!("{:?}", response.result);
@@ -985,7 +1665,7 @@ Time-series production forecast: march a network through time, solving or optimi
 
 ## `run_material_balance`
 
-Tank material balance over one or more reservoir zones (STOIIP/GIIP, cumulative production, pressure decline, recovery factor); no aquifer.
+Tank material balance over oil, gas and gas-condensate reservoir zones (STOIIP/GIIP, cumulative production, pressure decline, gas cap, aquifer, connections, overpressured gas, equation-of-state condensate with an oil leg).
 
 **Price:** Costs 25 credits, plus 1 per 250 ms beyond the first 5 s of compute.
 
@@ -995,9 +1675,9 @@ Tank material balance over one or more reservoir zones (STOIIP/GIIP, cumulative 
 
 | Name | Type | Required | Description |
 |---|---|---|---|
-| `reservoir_json` | object or array of object or string | yes | Reservoir-system definition: `{production_zones, connections, production_history}`. Volumes are million standard m³ (MMSm³), pressures MPa. - `production_zones`, one tank each: `id` (integer), `stoiip` [MMSm³], optional `giip` [MMSm³] for a gas cap, `pressure` (initial reservoir pressure) [MPa], `temperature` [K], `reference_depth` [m], `average_tank_porosity` and `average_tank_water_saturation` (fractions), and `tank_fluid_data`: exactly two fluids, the reservoir oil then the connate water, each the fluid object of `calculate_fluid_properties`. Optional `initial_gas_oil_contact` and `initial_water_hydrocarbon_contact` [m], `fixed_formation_compressibility` [1/MPa] (else estimated from porosity) and `fixed_water_compressibility` [1/MPa]. - `connections`: `{container1_id, container2_id, flow_coefficient}` between zones. Accepted but not yet used: each zone is balanced on its own. May be empty. - `production_history`: `{production_zone_id, production_start_date, data_points}` per zone, each data point `{production_date, time_days?, reservoir_pressure? (a measured pressure [MPa], reported against the balanced one), cumulative_oil_produced, cumulative_gas_produced, cumulative_water_produced, cumulative_water_injected, cumulative_gas_injected}` with the cumulatives in MMSm³ and the oil cumulative above zero. There is no aquifer: water influx is not part of this balance (see `calculate_aquifer_influx` for an analytical estimate). The result is, per zone and date, the balanced reservoir pressure, the PVT at it (Bo, Bg, Rs, compressibilities), saturations, the Havlena-Odeh terms F, Eo and Eg, and the recovery factor. |
+| `reservoir_json` | object or array of object or string | yes | Reservoir-system definition: `{production_zones, connections, production_history}`. Volumes are million standard m³ (MMSm³), pressures MPa. - `production_zones`, one tank each: `id` (integer), `stoiip` [MMSm³], optional `giip` [MMSm³] for a gas cap (or `gas_cap_ratio`, the gas cap's pore volume over the oil's, in its place), `pressure` (initial reservoir pressure) [MPa], `temperature` [K], `reference_depth` [m], `average_tank_porosity` and `average_tank_water_saturation` (fractions), and `tank_fluid_data`: exactly two fluids, the reservoir oil (`fluid_type` "oil") then the connate water (`fluid_type` "water"), each the fluid object of `calculate_fluid_properties`, where only `fluid_type` is required. The oil's `dissolved_gas_ratio` sets its bubble point; a gas cap belongs with an initial `pressure` at that bubble point. Optional `initial_gas_oil_contact` and `initial_water_hydrocarbon_contact` [m], `fixed_formation_compressibility` [1/MPa] (else estimated from porosity) and `fixed_water_compressibility` [1/MPa] (else from the water density correlation). Optional `residual_oil_saturation` and `critical_gas_saturation` (fractions of the pore volume, default 0): the oil and free gas at or below them do not flow through the zone's connections. Optional `relative_permeability`: `{oil?, gas?, water?}`, each phase either `{exponent?, endpoint?}` (Corey: kr = endpoint·Sⁿ, S the phase's saturation above its immobile saturation as a fraction of its range; defaults 1 and 1, a straight line) or `{table: [[saturation, kr], ...]}` (saturation a fraction of the pore volume, increasing; straight lines between rows, level beyond the ends). They set how readily each phase leaves through connections and may take any shape. Optional `aquifer`: `{model: "fetkovich", aquifer_initial_pressure [MPa], max_influx [million reservoir m³], productivity_index [million m³/day/MPa]}`, or `{model: "carter_tracy" \| "van_everdingen_hurst", aquifer_initial_pressure [MPa], aquifer_constant [million m³/MPa], td_per_time [1/day]}`. A gas tank is a zone whose first tank fluid has `fluid_type` "gas" (its `reference_gas_mw` the separator gas's): it is sized by `giip` [MMSm³ of separator gas] and takes no `stoiip`. Optional `condensate_gas_ratio` [Sm³/Sm³] is the stock-tank condensate the gas carries, which stays in the gas phase in the reservoir; the gas fluid's `reference_oil_density` is the condensate's density (default 780 kg/m³) and `condensate_molecular_weight` [g/mol] its molecular weight (default from the density). Produced condensate goes in `cumulative_oil_produced`. For an overpressured or compacting reservoir, any zone takes `formation_compressibility_table`: `[[pressure MPa, compressibility 1/MPa], ...]` in place of `fixed_formation_compressibility`, summed over the pressure drop; and `associated_water_ratio`: water-bearing pore volume in pressure communication with the zone (non-pay rock, a small aquifer) as a ratio to the zone's own pore volume. A compositional tank is a zone with `composition`: `{component_names: [...] (database names) or components: [{name, molecular_weight?, specific_gravity?, boiling_point?}], mole_fractions: [...], eos_model? ("PengRobinson" default or "SoaveRedlichKwong"), separator_temperatures? [K] and separator_pressures? [MPa] (one per stage, stock tank last; default one stage at standard conditions), oil_mole_fractions?}`. Its `tank_fluid_data` holds only the water. `giip` sizes the gas by its separator gas and the composition is the reservoir gas; with `stoiip` alone the composition is an oil. With both, the zone is a gas with an oil leg: the composition is the gas, and the oil is the one in equilibrium with it at the contact (the liquid the gas drops at its dew point; `initial_gas_oil_contact` moves the contact pressure down the gas column from `reference_depth`), unless `oil_mole_fractions` gives it. Compositional zones take connections to one another, where they list the same components in the same order: the reservoir liquid and vapour each flow with their own composition, and a zone's `net_gas_received` is the hydrocarbon its connections have brought, counted as gas. A connection cannot join a compositional zone to one without a composition. - `connections`: transmissible connections between zones, each `{container1_id, container2_id, flow_coefficient, flow_potential_boundary?, flow_direction?, fluid_phase_fractions?}`. May be empty. `flow_coefficient` is the transmissibility [mD·m] (1 cP·rm³/day/bar = 117.3 mD·m). Each phase flows down its own potential: the pressure difference between the zones less the phase's gravity head between their `reference_depth`s, the depth each zone's pressure is given at. `flow_potential_boundary` [MPa] is the threshold the potential difference must exceed before the connection flows (default 0.00069 MPa, 0.1 psi). `flow_direction`: absent for both ways, 0 closed, 1 first zone to second only, 2 second to first only. `fluid_phase_fractions`: the connection's relative permeabilities to [gas, oil, water], each 0 to 1; absent, each phase's is its share of the upstream zone's mobile pore volume. - `production_history`: `{production_zone_id, production_start_date, data_points}` per zone, each data point `{production_date, time_days?, reservoir_pressure? (a measured pressure [MPa], reported against the balanced one), reservoir_pressure_sigma? (its uncertainty [MPa], which match_material_balance reads), cumulative_oil_produced, cumulative_gas_produced, cumulative_water_produced, cumulative_water_injected, cumulative_gas_injected}` with the cumulatives in MMSm³, each counted from the start of production. A zone's aquifer answers the tank's own pressure history: its cumulative influx We is solved with each date's pressure, which needs the points in time order. Without `aquifer` there is no water influx in the balance. Connected zones are marched through time together, with cumulatives taken as straight lines between a zone's dates; every connected zone is reported, a zone with no history at the others' dates, and each point carries what the connections have brought the zone (`net_oil_received`, `net_gas_received`, `net_water_received` [MMSm³]). The result is, per zone and date, the balanced reservoir pressure, the PVT at it (Bo, Bg, Bw, Rs, bubble point, compressibilities), saturations, the Havlena-Odeh terms F, Eo, Eg and Efw, the aquifer influx `we`, and the recovery factor Np/N. Rs follows the pressure below the bubble point. A date the tank cannot balance fails the call; inconsistent inputs are reported in `warnings`. Gas and compositional zones also report `z_factor` (both phases together where there are two), `p_over_z` [MPa], `condensate_gas_ratio` (the reservoir gas's surface yield), `gas_equivalent_produced` and `gas_equivalent_in_place` [MMSm³, the condensate counted as gas]. A gas tank's F, Eg and Efw are per unit of gas, so F = G·(Eg + Efw) + We. A compositional zone flashes its contents at each pressure: `so` is the liquid saturation (condensate dropped below the dew point, or the oil leg), `bo`, `rs` and `bg` are those of the phases present, and F, Eo and Eg are null. Its produced gas and oil are taken from the reservoir vapour and liquid in the amounts that give both at the surface; `oil_unmatched` and `gas_unmatched` [MMSm³] are what of the history the phases could not give (a condensate yield below the reservoir gas's shows as `oil_unmatched` below zero). Its history is marched in time order and its cumulatives must not fall. |
 
-### Example: undersaturated oil tank
+### Example: gas condensate by equation of state
 
 === "Python"
 
@@ -1013,53 +1693,46 @@ Tank material balance over one or more reservoir zones (STOIIP/GIIP, cumulative 
                     "data_points": [
                         {
                             "cumulative_gas_injected": 0.0,
-                            "cumulative_gas_produced": 45.0,
-                            "cumulative_oil_produced": 0.5,
+                            "cumulative_gas_produced": 1600.0,
+                            "cumulative_oil_produced": 1.2,
                             "cumulative_water_injected": 0.0,
-                            "cumulative_water_produced": 0.05,
-                            "production_date": "2025-07-01"
+                            "cumulative_water_produced": 0.0,
+                            "production_date": "2017-01-01"
                         },
                         {
                             "cumulative_gas_injected": 0.0,
-                            "cumulative_gas_produced": 90.0,
-                            "cumulative_oil_produced": 1.0,
+                            "cumulative_gas_produced": 4800.0,
+                            "cumulative_oil_produced": 2.9,
                             "cumulative_water_injected": 0.0,
-                            "cumulative_water_produced": 0.12,
-                            "production_date": "2026-01-01"
+                            "cumulative_water_produced": 0.0,
+                            "production_date": "2021-01-01"
                         }
                     ],
-                    "production_start_date": "2025-01-01",
+                    "production_start_date": "2015-01-01",
                     "production_zone_id": 1
                 }
             ],
             "production_zones": [
                 {
-                    "average_tank_porosity": 0.23,
+                    "average_tank_porosity": 0.2,
                     "average_tank_water_saturation": 0.2,
+                    "composition": {
+                        "component_names": ["methane", "ethane", "propane", "n-butane", "n-heptane", "n-decane"],
+                        "mole_fractions": [0.72, 0.08, 0.05, 0.04, 0.07, 0.04]
+                    },
+                    "fixed_formation_compressibility": 0.0006,
+                    "fixed_water_compressibility": 0.0004,
+                    "giip": 10000.0,
                     "id": 1,
-                    "pressure": 27.0,
-                    "reference_depth": 2500.0,
-                    "stoiip": 47.4,
+                    "pressure": 40.0,
+                    "reference_depth": 3000.0,
                     "tank_fluid_data": [
                         {
-                            "dissolved_gas_ratio": 90.0,
-                            "fluid_type": "oil",
-                            "oil_viscosity_correlation": "beggs",
-                            "reference_gas_mw": 20.28,
-                            "reference_oil_density": 850.0,
-                            "saturation_pressure_correlation": "standing"
-                        },
-                        {
-                            "dissolved_gas_ratio": 0.0,
                             "fluid_type": "water",
-                            "oil_viscosity_correlation": "beggs",
-                            "reference_gas_mw": 20.28,
-                            "reference_oil_density": 850.0,
-                            "salinity": 35000.0,
-                            "saturation_pressure_correlation": "standing"
+                            "salinity": 30000.0
                         }
                     ],
-                    "temperature": 373.15
+                    "temperature": 380.0
                 }
             ]
         },
@@ -1081,53 +1754,46 @@ Tank material balance over one or more reservoir zones (STOIIP/GIIP, cumulative 
                     "data_points": [
                         {
                             "cumulative_gas_injected": 0.0,
-                            "cumulative_gas_produced": 45.0,
-                            "cumulative_oil_produced": 0.5,
+                            "cumulative_gas_produced": 1600.0,
+                            "cumulative_oil_produced": 1.2,
                             "cumulative_water_injected": 0.0,
-                            "cumulative_water_produced": 0.05,
-                            "production_date": "2025-07-01"
+                            "cumulative_water_produced": 0.0,
+                            "production_date": "2017-01-01"
                         },
                         {
                             "cumulative_gas_injected": 0.0,
-                            "cumulative_gas_produced": 90.0,
-                            "cumulative_oil_produced": 1.0,
+                            "cumulative_gas_produced": 4800.0,
+                            "cumulative_oil_produced": 2.9,
                             "cumulative_water_injected": 0.0,
-                            "cumulative_water_produced": 0.12,
-                            "production_date": "2026-01-01"
+                            "cumulative_water_produced": 0.0,
+                            "production_date": "2021-01-01"
                         }
                     ],
-                    "production_start_date": "2025-01-01",
+                    "production_start_date": "2015-01-01",
                     "production_zone_id": 1
                 }
             ],
             "production_zones": [
                 {
-                    "average_tank_porosity": 0.23,
+                    "average_tank_porosity": 0.2,
                     "average_tank_water_saturation": 0.2,
+                    "composition": {
+                        "component_names": ["methane", "ethane", "propane", "n-butane", "n-heptane", "n-decane"],
+                        "mole_fractions": [0.72, 0.08, 0.05, 0.04, 0.07, 0.04]
+                    },
+                    "fixed_formation_compressibility": 0.0006,
+                    "fixed_water_compressibility": 0.0004,
+                    "giip": 10000.0,
                     "id": 1,
-                    "pressure": 27.0,
-                    "reference_depth": 2500.0,
-                    "stoiip": 47.4,
+                    "pressure": 40.0,
+                    "reference_depth": 3000.0,
                     "tank_fluid_data": [
                         {
-                            "dissolved_gas_ratio": 90.0,
-                            "fluid_type": "oil",
-                            "oil_viscosity_correlation": "beggs",
-                            "reference_gas_mw": 20.28,
-                            "reference_oil_density": 850.0,
-                            "saturation_pressure_correlation": "standing"
-                        },
-                        {
-                            "dissolved_gas_ratio": 0.0,
                             "fluid_type": "water",
-                            "oil_viscosity_correlation": "beggs",
-                            "reference_gas_mw": 20.28,
-                            "reference_oil_density": 850.0,
-                            "salinity": 35000.0,
-                            "saturation_pressure_correlation": "standing"
+                            "salinity": 30000.0
                         }
                     ],
-                    "temperature": 373.15
+                    "temperature": 380.0
                 }
             ]
         }
@@ -1151,53 +1817,46 @@ Tank material balance over one or more reservoir zones (STOIIP/GIIP, cumulative 
                         "data_points": [
                             {
                                 "cumulative_gas_injected": 0.0,
-                                "cumulative_gas_produced": 45.0,
-                                "cumulative_oil_produced": 0.5,
+                                "cumulative_gas_produced": 1600.0,
+                                "cumulative_oil_produced": 1.2,
                                 "cumulative_water_injected": 0.0,
-                                "cumulative_water_produced": 0.05,
-                                "production_date": "2025-07-01"
+                                "cumulative_water_produced": 0.0,
+                                "production_date": "2017-01-01"
                             },
                             {
                                 "cumulative_gas_injected": 0.0,
-                                "cumulative_gas_produced": 90.0,
-                                "cumulative_oil_produced": 1.0,
+                                "cumulative_gas_produced": 4800.0,
+                                "cumulative_oil_produced": 2.9,
                                 "cumulative_water_injected": 0.0,
-                                "cumulative_water_produced": 0.12,
-                                "production_date": "2026-01-01"
+                                "cumulative_water_produced": 0.0,
+                                "production_date": "2021-01-01"
                             }
                         ],
-                        "production_start_date": "2025-01-01",
+                        "production_start_date": "2015-01-01",
                         "production_zone_id": 1
                     }
                 ],
                 "production_zones": [
                     {
-                        "average_tank_porosity": 0.23,
+                        "average_tank_porosity": 0.2,
                         "average_tank_water_saturation": 0.2,
+                        "composition": {
+                            "component_names": ["methane", "ethane", "propane", "n-butane", "n-heptane", "n-decane"],
+                            "mole_fractions": [0.72, 0.08, 0.05, 0.04, 0.07, 0.04]
+                        },
+                        "fixed_formation_compressibility": 0.0006,
+                        "fixed_water_compressibility": 0.0004,
+                        "giip": 10000.0,
                         "id": 1,
-                        "pressure": 27.0,
-                        "reference_depth": 2500.0,
-                        "stoiip": 47.4,
+                        "pressure": 40.0,
+                        "reference_depth": 3000.0,
                         "tank_fluid_data": [
                             {
-                                "dissolved_gas_ratio": 90.0,
-                                "fluid_type": "oil",
-                                "oil_viscosity_correlation": "beggs",
-                                "reference_gas_mw": 20.28,
-                                "reference_oil_density": 850.0,
-                                "saturation_pressure_correlation": "standing"
-                            },
-                            {
-                                "dissolved_gas_ratio": 0.0,
                                 "fluid_type": "water",
-                                "oil_viscosity_correlation": "beggs",
-                                "reference_gas_mw": 20.28,
-                                "reference_oil_density": 850.0,
-                                "salinity": 35000.0,
-                                "saturation_pressure_correlation": "standing"
+                                "salinity": 30000.0
                             }
                         ],
-                        "temperature": 373.15
+                        "temperature": 380.0
                     }
                 ]
             }

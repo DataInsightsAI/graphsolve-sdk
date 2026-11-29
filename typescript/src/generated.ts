@@ -5,8 +5,8 @@
  * Run `python emit/emit_typescript.py` after a spec change; CI fails if
  * this file and the spec disagree.
  *
- * Engine API version: 1.0.65
- * Tools: 103
+ * Engine API version: 1.0.71
+ * Tools: 120
  */
 
 import type { ToolArguments, ToolResponse } from "./types.js";
@@ -27,10 +27,12 @@ export type ToolName =
   | "calculate_corrosion_rate"
   | "calculate_critical_point"
   | "calculate_erosional_velocity"
+  | "calculate_esp_drive"
   | "calculate_fluid_properties"
   | "calculate_gas_dew_point"
   | "calculate_heater_cooler"
   | "calculate_hydrate_temperature"
+  | "calculate_hydrocyclone"
   | "calculate_isenthalpic_temperature"
   | "calculate_jt_valve"
   | "calculate_mmp"
@@ -61,6 +63,7 @@ export type ToolName =
   | "evaluate_flow_assurance_profile"
   | "fit_decline"
   | "flash_to_surface"
+  | "forecast_material_balance"
   | "generate_decline"
   | "generate_ipr_curve"
   | "generate_phase_envelope"
@@ -78,6 +81,7 @@ export type ToolName =
   | "list_transient_solvers"
   | "match_fetkovich_ab"
   | "match_forchheimer_ab"
+  | "match_material_balance"
   | "match_parameters"
   | "match_productivity_index"
   | "match_pvt"
@@ -115,7 +119,20 @@ export type ToolName =
   | "transient_rate_history"
   | "trickle_detail"
   | "tune_mpfm_allocation"
-  | "validate_solver_payload";
+  | "validate_solver_payload"
+  | "welltest_deconvolve"
+  | "welltest_detect"
+  | "welltest_diagnose"
+  | "welltest_fit"
+  | "welltest_qc"
+  | "welltest_rta_diagnose"
+  | "welltest_rta_fit"
+  | "welltest_rta_forecast"
+  | "welltest_simulate"
+  | "welltest_static_pressure"
+  | "welltest_surveillance_review"
+  | "welltest_surveillance_step"
+  | "welltest_sync_rates";
 
 export type CorrosionModelName =
   | "de_waard_lotz"
@@ -389,6 +406,14 @@ export type CalculateErosionalVelocityParams = {
   c_factor?: number | null;
 };
 
+export type CalculateEspDriveParams = {
+  drive: Record<string, unknown>;
+  shaft_power: number;
+  coolant?: Record<string, unknown> | null;
+  frequency?: number | null;
+  intake_temperature?: number | null;
+};
+
 export type CalculateFluidPropertiesParams = {
   fluid_properties: Record<string, unknown>;
   pressure: number;
@@ -422,6 +447,19 @@ export type CalculateHydrateTemperatureParams = {
   pressure: number;
   co2_mole_fraction?: number | null;
   h2s_mole_fraction?: number | null;
+};
+
+export type CalculateHydrocycloneParams = {
+  boundary: Record<string, unknown>;
+  calibration_id: string;
+  feed: Record<string, unknown>;
+  geometry: Record<string, unknown>;
+  geometry_id: string;
+  hydraulics: Record<string, unknown>;
+  mode: Record<string, unknown>;
+  properties: Record<string, unknown>;
+  numerics?: Record<string, unknown> | null;
+  validity_envelope?: Record<string, unknown> | null;
 };
 
 export type CalculateIsenthalpicTemperatureParams = {
@@ -522,6 +560,7 @@ export type CalculatePumpParams = {
   inlet_temperature: number;
   centrifugal?: Record<string, unknown> | null;
   composition?: Record<string, unknown> | null;
+  drive?: Record<string, unknown> | null;
   efficiency?: number | null;
   fluid?: Record<string, unknown> | null;
   head_curve?: number[][];
@@ -529,6 +568,7 @@ export type CalculatePumpParams = {
   minor_loss_coefficient?: number | null;
   nozzle_diameter?: number | null;
   npsh_required?: number | null;
+  pressure_rise?: number | null;
 };
 
 export type CalculatePumpHeadParams = {
@@ -751,6 +791,10 @@ export type FlashToSurfaceParams = {
   separator_temperatures_k?: number[] | null;
 };
 
+export type ForecastMaterialBalanceParams = {
+  reservoir_json: Record<string, unknown> | unknown[] | string;
+};
+
 export type GenerateDeclineParams = {
   decline_json: Record<string, unknown> | unknown[] | string;
 };
@@ -801,6 +845,10 @@ export type MatchFetkovichAbParams = {
 
 export type MatchForchheimerAbParams = {
   inflow_model: unknown;
+};
+
+export type MatchMaterialBalanceParams = {
+  reservoir_json: Record<string, unknown> | unknown[] | string;
 };
 
 export type MatchParametersParams = {
@@ -1032,6 +1080,58 @@ export type ValidateSolverPayloadParams = {
   network_json: Record<string, unknown> | unknown[] | string;
 };
 
+export type WelltestDeconvolveParams = {
+  request_json: Record<string, unknown> | unknown[] | string;
+};
+
+export type WelltestDetectParams = {
+  request_json: Record<string, unknown> | unknown[] | string;
+};
+
+export type WelltestDiagnoseParams = {
+  request_json: Record<string, unknown> | unknown[] | string;
+};
+
+export type WelltestFitParams = {
+  request_json: Record<string, unknown> | unknown[] | string;
+};
+
+export type WelltestQcParams = {
+  request_json: Record<string, unknown> | unknown[] | string;
+};
+
+export type WelltestRtaDiagnoseParams = {
+  request_json: Record<string, unknown> | unknown[] | string;
+};
+
+export type WelltestRtaFitParams = {
+  request_json: Record<string, unknown> | unknown[] | string;
+};
+
+export type WelltestRtaForecastParams = {
+  request_json: Record<string, unknown> | unknown[] | string;
+};
+
+export type WelltestSimulateParams = {
+  request_json: Record<string, unknown> | unknown[] | string;
+};
+
+export type WelltestStaticPressureParams = {
+  request_json: Record<string, unknown> | unknown[] | string;
+};
+
+export type WelltestSurveillanceReviewParams = {
+  request_json: Record<string, unknown> | unknown[] | string;
+};
+
+export type WelltestSurveillanceStepParams = {
+  request_json: Record<string, unknown> | unknown[] | string;
+};
+
+export type WelltestSyncRatesParams = {
+  request_json: Record<string, unknown> | unknown[] | string;
+};
+
 /**
  * One method per tool. Extended by {@link GraphSolve}.
  *
@@ -1103,8 +1203,9 @@ export abstract class GeneratedMethods {
   }
 
   /**
-   * Straight-line material-balance diagnostics: gas p/Z → OGIP, or Havlena-
-   * Odeh F-vs-Et → STOIIP/GIIP, with R² and drive-support intercept.
+   * Straight-line material-balance tables and fits: from a field's measured
+   * pressures (Havlena-Odeh, Campbell, gas cap, water drive, p/Z, corrected
+   * p/Z, Roach, Cole), or one line over supplied columns.
    *
    * Costs 2 credits.
    */
@@ -1214,6 +1315,17 @@ export abstract class GeneratedMethods {
   }
 
   /**
+   * One drive (ESP motor or surface electric motor with its VSD,
+   * transformer, cable and cooling) at a shaft demand: load, current,
+   * voltages, losses, surface power, housing and winding temperatures.
+   *
+   * Costs 1 credit, plus 1 per 250 ms beyond the first 0.25 s of compute.
+   */
+  calculate_esp_drive(params: CalculateEspDriveParams): Promise<ToolResponse> {
+    return this.call("calculate_esp_drive", params);
+  }
+
+  /**
    * Black-oil PVT properties (Bo, Rs, viscosity, density, Z) of oil / gas /
    * water at a given P/T using the selected correlations.
    *
@@ -1261,6 +1373,20 @@ export abstract class GeneratedMethods {
     params: CalculateHydrateTemperatureParams,
   ): Promise<ToolResponse> {
     return this.call("calculate_hydrate_temperature", params);
+  }
+
+  /**
+   * Deoiling hydrocyclone: calibrated inlet and outlet losses with a
+   * corrected grade curve or a reduced migration model, closed by the exact
+   * carrier-water split; recoveries, outlet oil-in-water, cut sizes and port
+   * pressures.
+   *
+   * Costs 1 credit, plus 1 per 250 ms beyond the first 0.25 s of compute.
+   */
+  calculate_hydrocyclone(
+    params: CalculateHydrocycloneParams,
+  ): Promise<ToolResponse> {
+    return this.call("calculate_hydrocyclone", params);
   }
 
   /**
@@ -1372,7 +1498,7 @@ export abstract class GeneratedMethods {
   /**
    * Centrifugal pump or ESP at one suction state on the network pump model:
    * discharge P/T, head, power, NPSH, per-section operating range and the
-   * ESP drive train.
+   * drive turning it.
    *
    * Costs 1 credit, plus 1 per 250 ms beyond the first 0.25 s of compute.
    */
@@ -1617,6 +1743,19 @@ export abstract class GeneratedMethods {
   }
 
   /**
+   * Forecast a field of tanks beyond its history: rates in and pressures
+   * out, or pressures in and production out, with the gas-oil ratio and
+   * water cut from the tank's fractional flow or its last history.
+   *
+   * Costs 100 credits, plus 1 per 100 ms beyond the first 10 s of compute.
+   */
+  forecast_material_balance(
+    params: ForecastMaterialBalanceParams,
+  ): Promise<ToolResponse> {
+    return this.call("forecast_material_balance", params);
+  }
+
+  /**
    * Generate a decline curve (rate + cumulative) from known parameters:
    * Arps, modified-hyperbolic, Duong, stretched-exponential (SEPD), power-
    * law-exponential (PLE).
@@ -1799,6 +1938,19 @@ export abstract class GeneratedMethods {
   }
 
   /**
+   * Match a field of tanks to measured reservoir pressures: zone and
+   * connection properties moved between limits by an interior-point least-
+   * squares search, with standard errors and correlations.
+   *
+   * Costs 100 credits, plus 1 per 100 ms beyond the first 10 s of compute.
+   */
+  match_material_balance(
+    params: MatchMaterialBalanceParams,
+  ): Promise<ToolResponse> {
+    return this.call("match_material_balance", params);
+  }
+
+  /**
    * Unified matching dispatcher: fit productivity_index / skin /
    * forchheimer_ab / fetkovich_ab, routed by match_target or ipr_model.
    *
@@ -1939,8 +2091,10 @@ export abstract class GeneratedMethods {
   }
 
   /**
-   * Tank material balance over one or more reservoir zones (STOIIP/GIIP,
-   * cumulative production, pressure decline, recovery factor); no aquifer.
+   * Tank material balance over oil, gas and gas-condensate reservoir zones
+   * (STOIIP/GIIP, cumulative production, pressure decline, gas cap, aquifer,
+   * connections, overpressured gas, equation-of-state condensate with an oil
+   * leg).
    *
    * Costs 25 credits, plus 1 per 250 ms beyond the first 5 s of compute.
    */
@@ -2216,5 +2370,155 @@ export abstract class GeneratedMethods {
     params: ValidateSolverPayloadParams,
   ): Promise<ToolResponse> {
     return this.call("validate_solver_payload", params);
+  }
+
+  /**
+   * Pressure-rate deconvolution (von Schroeter) of a multi-rate history into
+   * the well's constant-unit-rate response and its derivative, with the
+   * initial pressure, regularisation by the discrepancy principle, per-
+   * period misfits and regime identification of the result.
+   *
+   * Costs 1 credit.
+   */
+  welltest_deconvolve(params: WelltestDeconvolveParams): Promise<ToolResponse> {
+    return this.call("welltest_deconvolve", params);
+  }
+
+  /**
+   * Shut-in, falloff, drawdown and injection detection: every candidate with
+   * onset, features, score, class and reason codes.
+   *
+   * Costs 2 credits.
+   */
+  welltest_detect(params: WelltestDetectParams): Promise<ToolResponse> {
+    return this.call("welltest_detect", params);
+  }
+
+  /**
+   * Pressure change and Bourdet derivative of a measured buildup or drawdown
+   * against the superposition time, with a semilog line (k, skin, p*) and
+   * the radius of investigation.
+   *
+   * Costs 2 credits.
+   */
+  welltest_diagnose(params: WelltestDiagnoseParams): Promise<ToolResponse> {
+    return this.call("welltest_diagnose", params);
+  }
+
+  /**
+   * Bounded Levenberg–Marquardt regression of a pressure-transient model on
+   * measured data with calibrated 95% intervals, correlations and residual
+   * diagnostics.
+   *
+   * Costs 100 credits, plus 1 per 100 ms beyond the first 10 s of compute.
+   */
+  welltest_fit(params: WelltestFitParams): Promise<ToolResponse> {
+    return this.call("welltest_fit", params);
+  }
+
+  /**
+   * Gauge quality control: resolution, noise floor, spikes, gaps, frozen
+   * stretches, out-of-range samples; nothing dropped.
+   *
+   * Costs 1 credit.
+   */
+  welltest_qc(params: WelltestQcParams): Promise<ToolResponse> {
+    return this.call("welltest_qc", params);
+  }
+
+  /**
+   * Rate-transient diagnostics of a production history: material-balance
+   * time, Blasingame and NPI integrals and derivatives, Agarwal-Gardner
+   * coordinates, flowing material balance (pore volume, in place) and an
+   * Arps decline with P10/P50/P90 forecast.
+   *
+   * Costs 1 credit.
+   */
+  welltest_rta_diagnose(
+    params: WelltestRtaDiagnoseParams,
+  ): Promise<ToolResponse> {
+    return this.call("welltest_rta_diagnose", params);
+  }
+
+  /**
+   * Match the reservoir model to the whole production history (variable
+   * rate, variable pressure) by superposition; returns the fitted parameters
+   * with intervals and the model pressure at the fitted samples.
+   *
+   * Costs 1 credit.
+   */
+  welltest_rta_fit(params: WelltestRtaFitParams): Promise<ToolResponse> {
+    return this.call("welltest_rta_fit", params);
+  }
+
+  /**
+   * Constant-pressure production forecast from the fitted reservoir model,
+   * honouring the pressure history by superposition, with P10/P50/P90 bands
+   * from the fit covariance.
+   *
+   * Costs 1 credit.
+   */
+  welltest_rta_forecast(
+    params: WelltestRtaForecastParams,
+  ): Promise<ToolResponse> {
+    return this.call("welltest_rta_forecast", params);
+  }
+
+  /**
+   * Forward pressure-transient model of one well for a rate history:
+   * Laplace-domain composition of reservoir, well, boundary, skin and
+   * storage, superposed in time.
+   *
+   * Costs 2 credits.
+   */
+  welltest_simulate(params: WelltestSimulateParams): Promise<ToolResponse> {
+    return this.call("welltest_simulate", params);
+  }
+
+  /**
+   * p* by Horner on the radial plateau, average drainage pressure (MBH
+   * through the model, or Dietz), shut-in pressure at a reference elapsed
+   * time.
+   *
+   * Costs 2 credits.
+   */
+  welltest_static_pressure(
+    params: WelltestStaticPressureParams,
+  ): Promise<ToolResponse> {
+    return this.call("welltest_static_pressure", params);
+  }
+
+  /**
+   * Record the engineer's accept-or-reject decision on a needs_review event;
+   * returns the chained snapshot.
+   *
+   * Costs 1 credit.
+   */
+  welltest_surveillance_review(
+    params: WelltestSurveillanceReviewParams,
+  ): Promise<ToolResponse> {
+    return this.call("welltest_surveillance_review", params);
+  }
+
+  /**
+   * One pass of the time-lapse well-test loop: detect, synchronise, fit
+   * against the reference, decide, notify; returns the chained snapshot.
+   *
+   * Costs 100 credits, plus 1 per 100 ms beyond the first 10 s of compute.
+   */
+  welltest_surveillance_step(
+    params: WelltestSurveillanceStepParams,
+  ): Promise<ToolResponse> {
+    return this.call("welltest_surveillance_step", params);
+  }
+
+  /**
+   * Step rate history aligned to an event: zero from t0, full detail before
+   * it, earlier history merged with volume conserved.
+   *
+   * Costs 1 credit.
+   */
+  welltest_sync_rates(params: WelltestSyncRatesParams): Promise<ToolResponse> {
+    return this.call("welltest_sync_rates", params);
   }
 }
