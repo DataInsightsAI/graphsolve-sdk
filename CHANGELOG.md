@@ -81,7 +81,7 @@ Each release lists its changes under these headings:
 
 ### Docs
 
-- New guide: [Material balance](docs/guides/material-balance.md).
+- New guide: [Material balance](https://datainsightsai.github.io/graphsolve-sdk/guides/material-balance/).
 
 ## 1.0.65 — 2026-11-14
 
