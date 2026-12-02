@@ -2,7 +2,7 @@
 
 # Tool reference
 
-Every tool the API offers, generated from the API specification (engine 1.0.71). Each tool is `POST /v1/tools/{name}`, and each client has a method of the same name.
+Every tool the API offers, generated from the API specification (engine 1.0.75). Each tool is `POST /v1/tools/{name}`, and each client has a method of the same name.
 
 | Tool | Domain | What it does | Price |
 |---|---|---|---|
@@ -91,7 +91,7 @@ Every tool the API offers, generated from the API specification (engine 1.0.71).
 | [`calculate_mmp`](pvt.md#calculate_mmp) | PVT (lab / regression) | Minimum miscibility pressure (MMP) between a reservoir fluid and an injection gas (mixing-cell method). | Costs 5 credits, plus 1 per 500 ms beyond the first 2 s of compute. |
 | [`characterize_pseudo_component`](pvt.md#characterize_pseudo_component) | PVT (lab / regression) | Critical properties (Tc, Pc, Vc), acentric factor and Watson K of a pseudo-component from any two of MW / specific gravity / boiling point. | Costs 1 credit. |
 | [`import_prp_fluid`](pvt.md#import_prp_fluid) | PVT (lab / regression) | Import a PVTsim .prp fluid file (text) as a composition for the PVT, process-graph and MPFM tools. | Costs 1 credit. |
-| [`match_pvt`](pvt.md#match_pvt) | PVT (lab / regression) | Regress black-oil PVT correlations against measured lab data (bubble point, Rs, Bo, viscosity, density). | Costs 100 credits, plus 1 per 100 ms beyond the first 10 s of compute. |
+| [`match_pvt`](pvt.md#match_pvt) | PVT (lab / regression) | Match a black-oil fluid to measured lab data (bubble point, Rs, Bo, viscosity) with a multiplier and shift on each property. | Costs 100 credits, plus 1 per 100 ms beyond the first 10 s of compute. |
 | [`run_cce`](pvt.md#run_cce) | PVT (lab / regression) | Constant composition expansion (CCE) PVT experiment. | Costs 5 credits, plus 1 per 500 ms beyond the first 2 s of compute. |
 | [`run_cvd`](pvt.md#run_cvd) | PVT (lab / regression) | Constant volume depletion (CVD) PVT experiment (gas condensate / volatile oil). | Costs 5 credits, plus 1 per 500 ms beyond the first 2 s of compute. |
 | [`run_dle`](pvt.md#run_dle) | PVT (lab / regression) | Differential liberation expansion (DLE) PVT experiment. | Costs 5 credits, plus 1 per 500 ms beyond the first 2 s of compute. |

@@ -20,10 +20,41 @@ Each release lists its changes under these headings:
 
 ## Unreleased
 
-## 1.0.71 — 2026-11-29
+## 1.0.75 — 2026-12-02
+
+### Breaking
+
+- `match_pvt` now matches a black-oil fluid with a multiplier and a shift on
+  each property (bubble point, Rs, Bo, viscosity) instead of searching over
+  the gas gravity, oil gravity and gas-oil ratio. `config` no longer takes
+  `sg_range_fraction`, `api_range_absolute`, `gor_range_fraction`,
+  `max_iterations` or `tolerance`. It takes the correlations to match, by the
+  names a black-oil fluid uses, `watson_characterisation_factor` and
+  `oil_compressibility_treatment`.
+
+### Changed
+
+- `run_nodal_study`: `operating_point` is the stable crossing, the
+  highest-rate one where the VLP rises through the IPR. Where the VLP also
+  falls through the IPR at a lower rate, the result adds
+  `unstable_operating_point`.
 
 ### Added
 
+- Black-oil fluids take `dead_oil_viscosity_correlation`,
+  `saturated_oil_viscosity_correlation` and
+  `undersaturated_oil_viscosity_correlation`. Each replaces that member of the
+  `oil_viscosity_correlation` family.
+- Black-oil fluids take `watson_characterisation_factor` and
+  `match_parameters`, a multiplier and shift on the bubble point, Rs, Bo, oil
+  compressibility and oil viscosity.
+- New correlations: `lasater`, `farshad`, `dindoruk_christman` and `velarde`
+  for the bubble point and Rs; `farshad`, `dindoruk_christman` and
+  `al_marhoun_1992` for Bo; `dindoruk_christman` for oil compressibility.
+- `list_correlations` takes the categories `formation_volume_factor`,
+  `dead_oil_viscosity`, `saturated_oil_viscosity` and
+  `undersaturated_oil_viscosity`.
+- `aggregate_type_well` takes `max_life`.
 - `calculate_esp_drive`: One drive (ESP motor or surface electric motor with its VSD, transformer, cable and cooling) at a shaft demand: load, current, voltages, losses, surface power, housing and winding temperatures.
 - `calculate_hydrocyclone`: Deoiling hydrocyclone: calibrated inlet and outlet losses with a corrected grade curve or a reduced migration model, closed by the exact carrier-water split; recoveries, outlet oil-in-water, cut sizes and port pressures.
 - `forecast_material_balance`: forecast a field of tanks beyond its production

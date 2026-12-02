@@ -4,7 +4,7 @@ GENERATED FROM spec/graphsolve-v1.json — DO NOT EDIT BY HAND.
 Run `python emit/emit_python.py` after a spec change; CI fails if this
 file and the spec disagree.
 
-Engine API version: 1.0.71
+Engine API version: 1.0.75
 Tools: 120
 """
 
@@ -1912,8 +1912,8 @@ class GeneratedMethods:
         *,
         match_json: dict[str, Any] | list[Any] | str,
     ) -> dict[str, Any]:
-        """Regress black-oil PVT correlations against measured lab data (bubble
-        point, Rs, Bo, viscosity, density).
+        """Match a black-oil fluid to measured lab data (bubble point, Rs, Bo,
+        viscosity) with a multiplier and shift on each property.
 
         Costs 100 credits, plus 1 per 100 ms beyond the first 10 s of compute.
         """

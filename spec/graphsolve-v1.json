@@ -1018,8 +1018,90 @@
             "const": "petrosky_farshad",
             "description": "Petrosky and Farshad (1993).",
             "type": "string"
+          },
+          {
+            "const": "lasater",
+            "description": "Lasater (1958); takes the Watson characterisation factor. No Bo.",
+            "type": "string"
+          },
+          {
+            "const": "farshad",
+            "description": "Farshad et al. (1996).",
+            "type": "string"
+          },
+          {
+            "const": "dindoruk_christman",
+            "description": "Dindoruk and Christman (2001).",
+            "type": "string"
+          },
+          {
+            "const": "velarde",
+            "description": "Velarde, Blasingame and McCain (1997). No Bo.",
+            "type": "string"
           }
         ]
+      },
+      "BlackOilMatchConfig": {
+        "additionalProperties": false,
+        "description": "Match parameters on the black-oil correlations. Every property is\noptional; one left out is not matched.",
+        "properties": {
+          "formation_volume_factor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LinearMatchConfig"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bo at and below the matched bubble point; above it Bo follows the\nmatched compressibility. Shift in m3/Sm3"
+          },
+          "oil_compressibility": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LinearMatchConfig"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Oil compressibility, as reported and as integrated into Bo above the\nbubble point; shift in 1/MPa"
+          },
+          "oil_viscosity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LinearMatchConfig"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Live oil viscosity at every pressure; shift in Pa.s"
+          },
+          "saturation_pressure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LinearMatchConfig"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bubble point; shift in MPa"
+          },
+          "solution_gas_ratio": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LinearMatchConfig"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Rs below the matched bubble point, held between zero and the gas-oil\nratio; shift in Sm3/Sm3"
+          }
+        },
+        "type": "object"
       },
       "ComponentDef": {
         "additionalProperties": false,
@@ -1215,6 +1297,71 @@
           {
             "const": "norsok_m506",
             "description": "NORSOK M-506, shear- and pH-dependent.",
+            "type": "string"
+          }
+        ]
+      },
+      "DeadOilViscosityCorrelationName": {
+        "description": "Dead (gas-free) oil viscosity correlation.",
+        "oneOf": [
+          {
+            "const": "beggs_robinson",
+            "description": "Beggs and Robinson (1975).",
+            "type": "string"
+          },
+          {
+            "const": "petrosky_farshad",
+            "description": "Petrosky and Farshad.",
+            "type": "string"
+          },
+          {
+            "const": "beal",
+            "description": "Beal, as fitted by Standing.",
+            "type": "string"
+          },
+          {
+            "const": "modified_beal",
+            "description": "Beal's form refitted to dead-oil measurements.",
+            "type": "string"
+          },
+          {
+            "const": "glaso",
+            "description": "Glasø (1980).",
+            "type": "string"
+          },
+          {
+            "const": "kartoatmodjo_schmidt",
+            "description": "Kartoatmodjo and Schmidt (1994).",
+            "type": "string"
+          },
+          {
+            "const": "modified_kartoatmodjo_schmidt",
+            "description": "Kartoatmodjo and Schmidt's form refitted to dead-oil measurements.",
+            "type": "string"
+          },
+          {
+            "const": "egbogah_ng",
+            "description": "Egbogah and Ng (1983).",
+            "type": "string"
+          },
+          {
+            "const": "bergman",
+            "description": "Bergman (2000).",
+            "type": "string"
+          },
+          {
+            "const": "standing",
+            "description": "Standing (2000); takes the Watson characterisation factor.",
+            "type": "string"
+          },
+          {
+            "const": "twu",
+            "description": "Twu (1985); takes the Watson characterisation factor.",
+            "type": "string"
+          },
+          {
+            "const": "bergman_sutton",
+            "description": "Bergman and Sutton (2009); takes the Watson characterisation factor.",
             "type": "string"
           }
         ]
@@ -1885,6 +2032,17 @@
         "additionalProperties": false,
         "description": "Black-oil fluid definition: the reference (standard-condition) properties\nand the correlation used for each property. Every correlation has a\ndefault, so only `fluid_type` is required.",
         "properties": {
+          "dead_oil_viscosity_correlation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeadOilViscosityCorrelationName"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Dead oil viscosity correlation (default: the oil_viscosity_correlation\nfamily's)"
+          },
           "dissolved_gas_ratio": {
             "default": 90.0,
             "description": "Total (dissolved) gas-oil ratio in Sm3/Sm3 (default: 90)",
@@ -1898,13 +2056,13 @@
           "formation_volume_factor_correlation": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/BlackOilCorrelationName"
+                "$ref": "#/components/schemas/FormationVolumeFactorCorrelationName"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Oil formation volume factor (Bo) correlation (default: the\nsaturation_pressure_correlation)"
+            "description": "Oil formation volume factor (Bo) correlation (default: the\nsaturation_pressure_correlation where that author has one, otherwise\nstanding)"
           },
           "gas_compressibility_correlation": {
             "anyOf": [
@@ -1950,6 +2108,17 @@
             ],
             "description": "Gas-oil interfacial tension correlation (default: baker_swerdloff)"
           },
+          "match_parameters": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlackOilMatchConfig"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Match parameters on the black-oil correlations (default: none)"
+          },
           "oil_compressibility_correlation": {
             "anyOf": [
               {
@@ -1975,7 +2144,7 @@
           "oil_viscosity_correlation": {
             "$ref": "#/components/schemas/OilViscosityCorrelationName",
             "default": "beggs",
-            "description": "Oil viscosity correlation (default: beggs)"
+            "description": "Oil viscosity family: the dead, gas-saturated and undersaturated oil\nviscosities of one author set (default: beggs)"
           },
           "reference_gas_mw": {
             "default": 20.279,
@@ -1997,6 +2166,17 @@
               "null"
             ]
           },
+          "saturated_oil_viscosity_correlation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SaturatedOilViscosityCorrelationName"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Gas-saturated oil viscosity correlation (default: the\noil_viscosity_correlation family's)"
+          },
           "saturation_pressure_correlation": {
             "$ref": "#/components/schemas/BlackOilCorrelationName",
             "default": "standing",
@@ -2012,6 +2192,25 @@
               }
             ],
             "description": "Solution gas-oil ratio (Rs) correlation (default: the\nsaturation_pressure_correlation)"
+          },
+          "undersaturated_oil_viscosity_correlation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UndersaturatedOilViscosityCorrelationName"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Undersaturated oil viscosity correlation (default: the\noil_viscosity_correlation family's)"
+          },
+          "watson_characterisation_factor": {
+            "description": "Watson characterisation factor of the stock-tank oil, 9.5 to 13.0\n(about 11 naphthenic to 12.5 paraffinic). Used by the lasater bubble\npoint, the standing, twu and bergman_sutton dead oil viscosities and,\nwhere given, the glaso bubble point. Default: estimated from the oil\ngravity",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
           }
         },
         "required": [
@@ -2090,6 +2289,66 @@
           "water"
         ],
         "type": "string"
+      },
+      "FormationVolumeFactorCorrelationName": {
+        "description": "Oil formation volume factor (Bo) correlation.",
+        "oneOf": [
+          {
+            "const": "standing",
+            "description": "Standing (1947).",
+            "type": "string"
+          },
+          {
+            "const": "vasquez_and_beggs",
+            "description": "Vasquez and Beggs (1980).",
+            "type": "string"
+          },
+          {
+            "const": "glaso",
+            "description": "Glasø (1980).",
+            "type": "string"
+          },
+          {
+            "const": "al_shammasi",
+            "description": "Al-Shammasi.",
+            "type": "string"
+          },
+          {
+            "const": "elam",
+            "description": "Elam.",
+            "type": "string"
+          },
+          {
+            "const": "al_marhoun",
+            "description": "Al-Marhoun (1988).",
+            "type": "string"
+          },
+          {
+            "const": "kartoatmodjo_schmidt",
+            "description": "Kartoatmodjo and Schmidt (1994).",
+            "type": "string"
+          },
+          {
+            "const": "petrosky_farshad",
+            "description": "Petrosky and Farshad (1993).",
+            "type": "string"
+          },
+          {
+            "const": "farshad",
+            "description": "Farshad et al. (1996).",
+            "type": "string"
+          },
+          {
+            "const": "dindoruk_christman",
+            "description": "Dindoruk and Christman (2001).",
+            "type": "string"
+          },
+          {
+            "const": "al_marhoun_1992",
+            "description": "Al-Marhoun (1992).",
+            "type": "string"
+          }
+        ]
       },
       "GasCriticalPropertiesCorrelationName": {
         "description": "Gas pseudo-critical properties correlation (from gas gravity).",
@@ -3061,6 +3320,25 @@
         ],
         "type": "string"
       },
+      "LinearMatchConfig": {
+        "additionalProperties": false,
+        "description": "A linear match on one black-oil property: `multiplier × correlation +\nshift`.",
+        "properties": {
+          "multiplier": {
+            "default": 1.0,
+            "description": "Multiplier on the correlation's value; positive (default: 1)",
+            "format": "double",
+            "type": "number"
+          },
+          "shift": {
+            "default": 0.0,
+            "description": "Shift added after the multiplier, in the property's unit (default: 0)",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
       "MatchTargetName": {
         "description": "The coefficient `match_parameters` fits.",
         "oneOf": [
@@ -3185,6 +3463,11 @@
             "const": "elsharkawy",
             "description": "Elsharkawy.",
             "type": "string"
+          },
+          {
+            "const": "dindoruk_christman",
+            "description": "Dindoruk and Christman (2001).",
+            "type": "string"
           }
         ]
       },
@@ -3204,11 +3487,11 @@
         ]
       },
       "OilViscosityCorrelationName": {
-        "description": "Oil viscosity correlation (dead, saturated and undersaturated oil).",
+        "description": "Oil viscosity family: the dead, gas-saturated and undersaturated oil\nviscosities of one author set. Each of the three has its own selector,\nwhich replaces the family's member.",
         "oneOf": [
           {
             "const": "beggs",
-            "description": "Beggs and Robinson (1975).",
+            "description": "Beggs and Robinson (1975), with Vazquez and Beggs undersaturated.",
             "type": "string"
           },
           {
@@ -3772,6 +4055,41 @@
           "basis"
         ],
         "type": "object"
+      },
+      "SaturatedOilViscosityCorrelationName": {
+        "description": "Gas-saturated oil viscosity correlation.",
+        "oneOf": [
+          {
+            "const": "beggs_robinson",
+            "description": "Beggs and Robinson (1975).",
+            "type": "string"
+          },
+          {
+            "const": "petrosky_farshad",
+            "description": "Petrosky and Farshad.",
+            "type": "string"
+          },
+          {
+            "const": "chew_connally",
+            "description": "Chew and Connally (1959).",
+            "type": "string"
+          },
+          {
+            "const": "kartoatmodjo_schmidt",
+            "description": "Kartoatmodjo and Schmidt (1994).",
+            "type": "string"
+          },
+          {
+            "const": "bergman",
+            "description": "Bergman (2000).",
+            "type": "string"
+          },
+          {
+            "const": "dindoruk_christman",
+            "description": "Dindoruk and Christman (2001).",
+            "type": "string"
+          }
+        ]
       },
       "SaturationAlgorithmName": {
         "description": "Saturation-point algorithm.",
@@ -4903,6 +5221,41 @@
           }
         ]
       },
+      "UndersaturatedOilViscosityCorrelationName": {
+        "description": "Undersaturated oil viscosity correlation.",
+        "oneOf": [
+          {
+            "const": "vasquez_and_beggs",
+            "description": "Vazquez and Beggs (1980).",
+            "type": "string"
+          },
+          {
+            "const": "petrosky_farshad",
+            "description": "Petrosky and Farshad.",
+            "type": "string"
+          },
+          {
+            "const": "beal",
+            "description": "Beal, as fitted by Standing.",
+            "type": "string"
+          },
+          {
+            "const": "kouzel",
+            "description": "Kouzel (1965).",
+            "type": "string"
+          },
+          {
+            "const": "kartoatmodjo_schmidt",
+            "description": "Kartoatmodjo and Schmidt (1994).",
+            "type": "string"
+          },
+          {
+            "const": "dindoruk_christman",
+            "description": "Dindoruk and Christman (2001).",
+            "type": "string"
+          }
+        ]
+      },
       "WaterAnalysisParams": {
         "additionalProperties": false,
         "description": "Produced-water ion analysis in mg/l of solution, named as a fluid's\n`flow_assurance.water_analysis` in a network. Shared by the scale and\nacid-gas-partitioning tools.",
@@ -5084,7 +5437,7 @@
       "name": "Proprietary"
     },
     "title": "GraphSolve Engine API",
-    "version": "1.0.71"
+    "version": "1.0.75"
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "openapi": "3.1.0",
@@ -5706,7 +6059,7 @@
                         "type": "string"
                       }
                     ],
-                    "description": "Type-well request as a JSON string: `{ \"wells\": [{ \"eur\"? | \"decline\"? |\n\"history\"?, \"normalization_value\"? }, ...], \"horizon\"?, \"economic_limit\"?,\n\"normalize_to\"?, \"percentiles\"?: [10,50,90], \"program\"?: { \"n_wells\",\n\"iterations\"?, \"seed\"? } }`."
+                    "description": "Type-well request as a JSON string: `{ \"wells\": [{ \"eur\"? | \"decline\"? |\n\"history\"?, \"normalization_value\"? }, ...], \"horizon\"?, \"economic_limit\"?, \"max_life\"?,\n\"normalize_to\"?, \"percentiles\"?: [10,50,90], \"program\"?: { \"n_wells\",\n\"iterations\"?, \"seed\"? } }`."
                   }
                 },
                 "required": [
@@ -16423,7 +16776,7 @@
               "schema": {
                 "properties": {
                   "category": {
-                    "description": "Optional category filter. One of: \"flow\", \"bubble_point\", \"oil_viscosity\",\n\"oil_compressibility\", \"hydrocarbon_ift\", \"gas_zfactor\", \"gas_viscosity\",\n\"gas_critical_properties\", \"oil_heat_capacity\", \"choke_slip\", \"eos\", \"ipr\".\nOmit to list all categories.",
+                    "description": "Optional category filter. One of: \"flow\", \"bubble_point\", \"formation_volume_factor\", \"oil_viscosity\", \"dead_oil_viscosity\", \"saturated_oil_viscosity\", \"undersaturated_oil_viscosity\",\n\"oil_compressibility\", \"hydrocarbon_ift\", \"gas_zfactor\", \"gas_viscosity\",\n\"gas_critical_properties\", \"oil_heat_capacity\", \"choke_slip\", \"eos\", \"ipr\".\nOmit to list all categories.",
                     "type": [
                       "string",
                       "null"
@@ -18161,7 +18514,7 @@
     },
     "/v1/tools/match_pvt": {
       "post": {
-        "description": "Regress black-oil PVT correlations against measured lab data (bubble point, Rs, Bo, viscosity, density).",
+        "description": "Match a black-oil fluid to measured lab data (bubble point, Rs, Bo, viscosity) with a multiplier and shift on each property.",
         "operationId": "match_pvt",
         "requestBody": {
           "content": {
@@ -18205,7 +18558,7 @@
                         "type": "string"
                       }
                     ],
-                    "description": "PVT-match configuration as a JSON object (or string):\n`{ \"config\": ..., \"lab\": ... }`. `config` is the starting fluid, in\nFIELD UNITS: `gas_specific_gravity` (air = 1), `stock_tank_oil_api`\n(degrees API) and `gas_to_oil_ratio_scf_stb` (scf/STB, not Sm3/Sm3),\nall required; the search ranges `sg_range_fraction` (default 0.10),\n`api_range_absolute` (degrees API, default 3.0) and\n`gor_range_fraction` (default 0.05), `max_iterations` (default 200) and\n`tolerance` (default 1e-8) are optional. `lab` is SI:\n`measured_pb_mpa` (MPa), `temperature_k` (K) and `pressures_mpa`\n(MPa) are required; `measured_rs` (Sm3/Sm3), `measured_bo`,\n`measured_viscosity` (Pa.s) and `measured_density` (kg/m3) are\noptional, one value per pressure."
+                    "description": "PVT-match configuration as a JSON object (or string):\n`{ \"config\": ..., \"lab\": ... }`. `config` is the fluid, in FIELD\nUNITS: `gas_specific_gravity` (air = 1), `stock_tank_oil_api`\n(degrees API) and `gas_to_oil_ratio_scf_stb` (scf/STB, not Sm3/Sm3),\nall required. Optional in `config`: the correlations to match, by the\nnames of a black-oil fluid (`saturation_pressure_correlation`,\n`solution_gas_ratio_correlation`,\n`formation_volume_factor_correlation`,\n`oil_compressibility_correlation`, `oil_viscosity_correlation`,\n`dead_oil_viscosity_correlation`,\n`saturated_oil_viscosity_correlation`,\n`undersaturated_oil_viscosity_correlation`),\n`watson_characterisation_factor` and `oil_compressibility_treatment`\n(`select`, the default, or `match`). `lab` is SI: `measured_pb_mpa`\n(MPa), `temperature_k` (K) and `pressures_mpa` (MPa) are required;\n`measured_rs` (Sm3/Sm3), `measured_bo`, `measured_viscosity` (Pa.s)\nand `measured_density` (kg/m3) are optional, one value per pressure."
                   }
                 },
                 "required": [
@@ -18280,7 +18633,7 @@
             "description": "The dispatch layer failed before or during the call. Never charged; safe to retry."
           }
         },
-        "summary": "Regress black-oil PVT correlations against measured lab data (bubble point, Rs, Bo, viscosity, density).",
+        "summary": "Match a black-oil fluid to measured lab data (bubble point, Rs, Bo, viscosity) with a multiplier and shift on each property.",
         "tags": [
           "pvt"
         ],
@@ -21461,7 +21814,7 @@
                         "type": "string"
                       }
                     ],
-                    "description": "Nodal-study request: `network_payload` (a model-format network, as\nfor `solve_network`), `node_id` (the element id of a\n`pressure_dependent_source`) and `rate_phase` (`oil`, `gas`, `water`,\n`free_gas`, `liquid` or `total_mass`: the rate axis of both curves).\n\nOptional: `ipr_pressure_min` [MPa] (default 0.1),\n`ipr_pressure_max` [MPa] (default the well's reservoir pressure) and\n`ipr_n_points` (default 30); `vlp_rate_min` and `vlp_rate_max`\n[kSm³/day of rate_phase] (default 5 % and 110 % of the IPR's\nopen-flow rate) and `vlp_n_points` (default 15, each a network\nsolve); `vlp_coupling`, either `coupled` (default: the other wells\nstay on their IPRs and rebalance at every VLP point) or `isolated`\n(the other wells are held at their rates from one base solve, so the\ncurve is this well's own outflow); `compute_operating_point`\n(default true); `sensitivity`, `{variable_type, element, values}`\nwith a control type as for `optimise_network` and up to 5 values\n(any further values are ignored), each adding an IPR and VLP overlay.\n\nReturns `ipr` and `vlp` curves of `{pressure [MPa], rate [kSm³/day]}`\n(each VLP point flagged `converged`), the `operating_point` where\nthey cross, the open-flow rate `aofp`, the reservoir pressure used\nand any sensitivity overlays."
+                    "description": "Nodal-study request: `network_payload` (a model-format network, as\nfor `solve_network`), `node_id` (the element id of a\n`pressure_dependent_source`) and `rate_phase` (`oil`, `gas`, `water`,\n`free_gas`, `liquid` or `total_mass`: the rate axis of both curves).\n\nOptional: `ipr_pressure_min` [MPa] (default 0.1),\n`ipr_pressure_max` [MPa] (default the well's reservoir pressure) and\n`ipr_n_points` (default 30); `vlp_rate_min` and `vlp_rate_max`\n[kSm³/day of rate_phase] (default 5 % and 110 % of the IPR's\nopen-flow rate) and `vlp_n_points` (default 15, each a network\nsolve); `vlp_coupling`, either `coupled` (default: the other wells\nstay on their IPRs and rebalance at every VLP point) or `isolated`\n(the other wells are held at their rates from one base solve, so the\ncurve is this well's own outflow); `compute_operating_point`\n(default true); `sensitivity`, `{variable_type, element, values}`\nwith a control type as for `optimise_network` and up to 5 values\n(any further values are ignored), each adding an IPR and VLP overlay.\n\nReturns `ipr` and `vlp` curves of `{pressure [MPa], rate [kSm³/day]}`\n(each VLP point flagged `converged`), the stable `operating_point`\n(the highest-rate crossing where the VLP rises through the IPR), an\n`unstable_operating_point` when the VLP also falls through the IPR at\na lower rate (the left-hand crossing of a J-shaped VLP, where the well\nloads up; it alone means the well cannot flow stably), the open-flow\nrate `aofp`, the reservoir pressure used and any sensitivity overlays."
                   }
                 },
                 "required": [

@@ -14,7 +14,7 @@ Aggregate analog wells into a probabilistic type well: P10/P50/P90 EUR, probabil
 
 | Name | Type | Required | Description |
 |---|---|---|---|
-| `type_well_json` | object or array of object or string | yes | Type-well request as a JSON string: `{ "wells": [{ "eur"? \| "decline"? \| "history"?, "normalization_value"? }, ...], "horizon"?, "economic_limit"?, "normalize_to"?, "percentiles"?: [10,50,90], "program"?: { "n_wells", "iterations"?, "seed"? } }`. |
+| `type_well_json` | object or array of object or string | yes | Type-well request as a JSON string: `{ "wells": [{ "eur"? \| "decline"? \| "history"?, "normalization_value"? }, ...], "horizon"?, "economic_limit"?, "max_life"?, "normalize_to"?, "percentiles"?: [10,50,90], "program"?: { "n_wells", "iterations"?, "seed"? } }`. |
 
 ### Example: type well from EURs
 

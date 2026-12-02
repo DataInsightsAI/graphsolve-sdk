@@ -4,7 +4,7 @@
 //! Run `python emit/emit_rust.py` after a spec change; CI fails if this
 //! file and the spec disagree.
 //!
-//! Engine API version: 1.0.71
+//! Engine API version: 1.0.75
 //! Tools: 120
 
 use serde::{Deserialize, Serialize};
@@ -580,8 +580,8 @@ pub struct AdjustCompositionToPhaseRatioParams {
 pub struct AggregateTypeWellParams {
     /// Type-well request as a JSON string: `{ "wells": \[{ "eur"? | "decline"? |
     /// "history"?, "normalization_value"? }, ...\], "horizon"?, "economic_limit"?,
-    /// "normalize_to"?, "percentiles"?: \[10,50,90\], "program"?: { "n_wells",
-    /// "iterations"?, "seed"? } }`.
+    /// "max_life"?, "normalize_to"?, "percentiles"?: \[10,50,90\], "program"?: {
+    /// "n_wells", "iterations"?, "seed"? } }`.
     pub type_well_json: serde_json::Value,
 }
 
@@ -2197,7 +2197,9 @@ pub struct ImportPrpFluidParams {
 /// Arguments for [`GraphSolve::list_correlations`](crate::GraphSolve::list_correlations).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ListCorrelationsParams {
-    /// Optional category filter. One of: "flow", "bubble_point", "oil_viscosity",
+    /// Optional category filter. One of: "flow", "bubble_point",
+    /// "formation_volume_factor", "oil_viscosity", "dead_oil_viscosity",
+    /// "saturated_oil_viscosity", "undersaturated_oil_viscosity",
     /// "oil_compressibility", "hydrocarbon_ift", "gas_zfactor", "gas_viscosity",
     /// "gas_critical_properties", "oil_heat_capacity", "choke_slip", "eos", "ipr".
     /// Omit to list all categories.
@@ -2340,15 +2342,20 @@ pub struct MatchProductivityIndexParams {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct MatchPvtParams {
     /// PVT-match configuration as a JSON object (or string): `{ "config": ...,
-    /// "lab": ... }`. `config` is the starting fluid, in FIELD UNITS:
-    /// `gas_specific_gravity` (air = 1), `stock_tank_oil_api` (degrees API) and
-    /// `gas_to_oil_ratio_scf_stb` (scf/STB, not Sm3/Sm3), all required; the search
-    /// ranges `sg_range_fraction` (default 0.10), `api_range_absolute` (degrees
-    /// API, default 3.0) and `gor_range_fraction` (default 0.05), `max_iterations`
-    /// (default 200) and `tolerance` (default 1e-8) are optional. `lab` is SI:
-    /// `measured_pb_mpa` (MPa), `temperature_k` (K) and `pressures_mpa` (MPa) are
-    /// required; `measured_rs` (Sm3/Sm3), `measured_bo`, `measured_viscosity`
-    /// (Pa.s) and `measured_density` (kg/m3) are optional, one value per pressure.
+    /// "lab": ... }`. `config` is the fluid, in FIELD UNITS: `gas_specific_gravity`
+    /// (air = 1), `stock_tank_oil_api` (degrees API) and `gas_to_oil_ratio_scf_stb`
+    /// (scf/STB, not Sm3/Sm3), all required. Optional in `config`: the correlations
+    /// to match, by the names of a black-oil fluid
+    /// (`saturation_pressure_correlation`, `solution_gas_ratio_correlation`,
+    /// `formation_volume_factor_correlation`, `oil_compressibility_correlation`,
+    /// `oil_viscosity_correlation`, `dead_oil_viscosity_correlation`,
+    /// `saturated_oil_viscosity_correlation`,
+    /// `undersaturated_oil_viscosity_correlation`),
+    /// `watson_characterisation_factor` and `oil_compressibility_treatment`
+    /// (`select`, the default, or `match`). `lab` is SI: `measured_pb_mpa` (MPa),
+    /// `temperature_k` (K) and `pressures_mpa` (MPa) are required; `measured_rs`
+    /// (Sm3/Sm3), `measured_bo`, `measured_viscosity` (Pa.s) and `measured_density`
+    /// (kg/m3) are optional, one value per pressure.
     pub match_json: serde_json::Value,
 }
 
@@ -2814,8 +2821,12 @@ pub struct RunNodalStudyParams {
     /// `optimise_network` and up to 5 values (any further values are ignored), each
     /// adding an IPR and VLP overlay.  Returns `ipr` and `vlp` curves of `{pressure
     /// \[MPa\], rate \[kSm³/day\]}` (each VLP point flagged `converged`), the
-    /// `operating_point` where they cross, the open-flow rate `aofp`, the reservoir
-    /// pressure used and any sensitivity overlays.
+    /// stable `operating_point` (the highest-rate crossing where the VLP rises
+    /// through the IPR), an `unstable_operating_point` when the VLP also falls
+    /// through the IPR at a lower rate (the left-hand crossing of a J-shaped VLP,
+    /// where the well loads up; it alone means the well cannot flow stably), the
+    /// open-flow rate `aofp`, the reservoir pressure used and any sensitivity
+    /// overlays.
     pub nodal_json: serde_json::Value,
 }
 
@@ -5207,8 +5218,8 @@ impl GraphSolve {
         self.call("match_productivity_index", &params).await
     }
 
-    /// Regress black-oil PVT correlations against measured lab data (bubble
-    /// point, Rs, Bo, viscosity, density).
+    /// Match a black-oil fluid to measured lab data (bubble point, Rs, Bo,
+    /// viscosity) with a multiplier and shift on each property.
     ///
     /// Costs 100 credits, plus 1 per 100 ms beyond the first 10 s of compute.
     ///
