@@ -70,9 +70,11 @@ per engine release. Each still has its own tag and publish workflow:
 
 The release pull request (see below) opens the `## X.Y.Z — YYYY-MM-DD` section
 in [`CHANGELOG.md`](CHANGELOG.md), with the `## Unreleased` entries and the
-tools the spec added or removed. Edit it before merging. Once the pull request
-is merged, `scripts/tag-release.sh` on an up-to-date `main` pushes the three
-tags.
+tools the spec added or removed. Edit it before merging: merging is the
+release. When a new spec version reaches `main`, `release.yml` creates the
+three tags on that commit and starts the three publish workflows on them. Each
+publish then waits for its environment's reviewer. A version that is already
+tagged is left alone, and `scripts/tag-release.sh` does the same job by hand.
 Write for users: name every new tool, and put anything that can break a
 working call under **Breaking**: a newly required argument, a removed tool, a
 type change in one client. Put changed prices under **Changed**. Mark a change
