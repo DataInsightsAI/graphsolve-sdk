@@ -1,0 +1,60 @@
+name: Release
+
+# Tags the three clients when a new spec version reaches main, then starts the
+# three publish workflows on those tags. Each publish still waits for its
+# environment's reviewer.
+#
+# A tag pushed with this repository's own GITHUB_TOKEN does not start a
+# workflow, so the publish workflows are started by workflow_dispatch instead.
+# No stored credential is involved.
+on:
+  push:
+    branches: [main]
+    paths: [spec/graphsolve-v1.json]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    permissions:
+      # Creates the tags.
+      contents: write
+      # Starts the publish workflows.
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tag the clients and start the publish workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 scripts/check_versions.py
+          VERSION="$(python3 -c "import json; print(json.load(open('spec/graphsolve-v1.json'))['info']['version'])")"
+          if ! grep -q "^## ${VERSION} " CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section for ${VERSION}"
+            exit 1
+          fi
+          for client in python ts rust; do
+            tag="${client}-v${VERSION}"
+            if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" >/dev/null 2>&1; then
+              echo "${tag} exists; not publishing it again"
+              continue
+            fi
+            gh api "repos/${GITHUB_REPOSITORY}/git/refs" \
+              -f ref="refs/tags/${tag}" -f sha="${GITHUB_SHA}" >/dev/null
+            case "$client" in
+              python) workflow=publish-python.yml ;;
+              ts) workflow=publish-typescript.yml ;;
+              rust) workflow=publish-rust.yml ;;
+            esac
+            gh workflow run "$workflow" --repo "${GITHUB_REPOSITORY}" --ref "${tag}"
+            echo "tagged ${tag} and started ${workflow}"
+          done

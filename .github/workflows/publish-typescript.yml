@@ -4,6 +4,9 @@ name: Publish TypeScript
 on:
   push:
     tags: ["ts-v*"]
+  # Started on the tag by release.yml. Run from any other ref, the tag check
+  # below fails.
+  workflow_dispatch:
 
 permissions:
   contents: read
