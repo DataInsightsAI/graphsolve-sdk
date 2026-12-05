@@ -22,13 +22,104 @@ Each release lists its changes under these headings:
 
 ## 1.0.76 — 2026-12-05
 
+This is the first release of the clients since 1.0.65, so it carries the
+changes of engine 1.0.66 to 1.0.76. There is no 1.0.66 to 1.0.75 of the
+clients.
+
+### Breaking
+
+- `match_pvt` now matches a black-oil fluid with a multiplier and a shift on
+  each property (bubble point, Rs, Bo, viscosity) instead of searching over
+  the gas gravity, oil gravity and gas-oil ratio. `config` no longer takes
+  `sg_range_fraction`, `api_range_absolute`, `gor_range_fraction`,
+  `max_iterations` or `tolerance`. It takes the correlations to match, by the
+  names a black-oil fluid uses, `watson_characterisation_factor` and
+  `oil_compressibility_treatment`.
+- `match_pvt` refuses a `config` field it does not know. A misspelt
+  correlation key used to be ignored and the default correlation used.
+- `calculate_saturation_pressure` and the other bubble- and dew-point
+  calculations on an equation of state no longer return the trivial root,
+  where the new phase has the composition of the feed. A request that used to
+  get that value now gets an error: a bubble point asked of a gas-condensate,
+  for example.
+
+### Changed
+
+- The upper dew point of a gas-condensate is found where the solver used to
+  return the trivial root or the low-pressure dew point. Dew points of
+  condensates can differ from earlier releases.
+- A dense single phase above 300 kg/m³ is labelled liquid on every
+  equation-of-state path. Some supercritical states that were labelled vapour
+  are now liquid.
+- The asphaltene screen on a compositional network source is left out for a
+  fluid with no bubble point at the source temperature.
+
+- `run_nodal_study`: `operating_point` is the stable crossing, the
+  highest-rate one where the VLP rises through the IPR. Where the VLP also
+  falls through the IPR at a lower rate, the result adds
+  `unstable_operating_point`.
+
 ### Added
 
+- `convert_to_black_oil`: turn an equation-of-state composition into a
+  black-oil fluid. An oil is matched to the composition's own separator test
+  and differential liberation, with bubble points 10 to 40 °C below reservoir
+  temperature choosing the bubble-point correlation. A gas-condensate or a gas
+  returns a gas fluid with its condensate-gas ratio, and has no retrograde
+  dropout.
+- `match_pvt`: `lab` takes `pb_at_temperatures`, bubble points at other
+  temperatures. They choose the bubble-point correlation by its temperature
+  dependence.
+- `welltest_rta_diagnose` takes a `tank` description. The flowing material
+  balance then uses the tank method, for gas and for oil below its bubble
+  point, and returns a P10/P50/P90 range of the volume in place.
+- Black-oil fluids take `dead_oil_viscosity_correlation`,
+  `saturated_oil_viscosity_correlation` and
+  `undersaturated_oil_viscosity_correlation`. Each replaces that member of the
+  `oil_viscosity_correlation` family.
+- Black-oil fluids take `watson_characterisation_factor` and
+  `match_parameters`, a multiplier and shift on the bubble point, Rs, Bo, oil
+  compressibility and oil viscosity.
+- New correlations: `lasater`, `farshad`, `dindoruk_christman` and `velarde`
+  for the bubble point and Rs; `farshad`, `dindoruk_christman` and
+  `al_marhoun_1992` for Bo; `dindoruk_christman` for oil compressibility.
+- `list_correlations` takes the categories `formation_volume_factor`,
+  `dead_oil_viscosity`, `saturated_oil_viscosity` and
+  `undersaturated_oil_viscosity`.
+- `aggregate_type_well` takes `max_life`.
 - `calculate_esp_drive`: One drive (ESP motor or surface electric motor with its VSD, transformer, cable and cooling) at a shaft demand: load, current, voltages, losses, surface power, housing and winding temperatures.
 - `calculate_hydrocyclone`: Deoiling hydrocyclone: calibrated inlet and outlet losses with a corrected grade curve or a reduced migration model, closed by the exact carrier-water split; recoveries, outlet oil-in-water, cut sizes and port pressures.
-- `convert_to_black_oil`: Turn an EOS composition into a black-oil fluid: an oil matched to its separator test and differential liberation, or a gas with its condensate-gas ratio.
-- `forecast_material_balance`: Forecast a field of tanks beyond its history: rates in and pressures out, or pressures in and production out, with the gas-oil ratio and water cut from the tank's fractional flow or its last history.
-- `match_material_balance`: Match a field of tanks to measured reservoir pressures: zone and connection properties moved between limits by an interior-point least-squares search, with standard errors and correlations.
+- `forecast_material_balance`: forecast a field of tanks beyond its production
+  history. Each zone is given dates with either its rates, from which the tank
+  pressure follows, or its reservoir pressure, from which the production
+  follows. The gas-oil ratio and water cut come from the tank's fractional flow
+  where the zone gives relative permeability curves, and from the last interval
+  of its history otherwise.
+- `match_material_balance`: match a field of tanks to measured reservoir
+  pressures. Zone and connection properties move between limits in an
+  interior-point least-squares search, and the result carries standard errors
+  and correlations.
+- `run_material_balance` takes gas tanks: a zone whose first tank fluid is a gas
+  is sized by `giip`, and `condensate_gas_ratio` gives the condensate it
+  carries. Results add `z_factor`, `p_over_z`, `condensate_gas_ratio`,
+  `gas_equivalent_produced` and `gas_equivalent_in_place`.
+- `run_material_balance` takes compositional tanks: a zone with a `composition`
+  is flashed on a cubic equation of state at each pressure, so condensate that
+  drops out below the dew point stays in the tank. With both `giip` and
+  `stoiip` the zone is a gas over an oil leg in equilibrium with it.
+- `run_material_balance`: any zone takes `formation_compressibility_table` and
+  `associated_water_ratio`, for an overpressured or compacting reservoir.
+- `run_material_balance`: zones take an `aquifer` (Fetkovich, Carter-Tracy or
+  van Everdingen-Hurst), and `connections` between zones are transmissibilities
+  through which each phase flows down its own potential. Zones take
+  `residual_oil_saturation`, `critical_gas_saturation` and
+  `relative_permeability`.
+- `analyze_material_balance` takes `method: "history"`: given a field with
+  measured pressures, it returns per zone the plot columns at those pressures
+  and the fitted lines (Havlena-Odeh, Campbell, gas cap, water drive, p/Z,
+  corrected p/Z, Roach, Cole). The methods `gas_cap`, `campbell`, `cole`,
+  `water_drive`, `overpressured_gas_pz` and `roach` fit one line over columns
+  you supply.
 - `welltest_deconvolve`: Pressure-rate deconvolution (von Schroeter) of a multi-rate history into the well's constant-unit-rate response and its derivative, with the initial pressure, regularisation by the discrepancy principle, per-period misfits and regime identification of the result.
 - `welltest_detect`: Shut-in, falloff, drawdown and injection detection: every candidate with onset, features, score, class and reason codes.
 - `welltest_diagnose`: Pressure change and Bourdet derivative of a measured buildup or drawdown against the superposition time, with a semilog line (k, skin, p*) and the radius of investigation.
@@ -42,6 +133,18 @@ Each release lists its changes under these headings:
 - `welltest_surveillance_review`: Record the engineer's accept-or-reject decision on a needs_review event; returns the chained snapshot.
 - `welltest_surveillance_step`: One pass of the time-lapse well-test loop: detect, synchronise, fit against the reference, decide, notify; returns the chained snapshot.
 - `welltest_sync_rates`: Step rate history aligned to an event: zero from t0, full detail before it, earlier history merged with volume conserved.
+
+### Fixed
+
+- `run_material_balance` gave wrong pressures below the bubble point: the
+  solution gas-oil ratio was held at its initial value. It now follows the
+  pressure, and gas that comes out of solution is free gas in the tank.
+  Pressures above the bubble point also change, by up to about 1 MPa on the
+  cases checked.
+
+### Docs
+
+- New guide: [Material balance](https://datainsightsai.github.io/graphsolve-sdk/guides/material-balance/).
 
 ## 1.0.65 — 2026-11-14
 
