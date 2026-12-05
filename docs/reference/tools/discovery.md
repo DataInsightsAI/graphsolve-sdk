@@ -69,7 +69,7 @@ List the available correlations, optionally filtered by category.
 
 | Name | Type | Required | Description |
 |---|---|---|---|
-| `category` | string | no | Optional category filter. One of: "flow", "bubble_point", "oil_viscosity", "oil_compressibility", "hydrocarbon_ift", "gas_zfactor", "gas_viscosity", "gas_critical_properties", "oil_heat_capacity", "choke_slip", "eos", "ipr". Omit to list all categories. |
+| `category` | string | no | Optional category filter. One of: "flow", "bubble_point", "formation_volume_factor", "oil_viscosity", "dead_oil_viscosity", "saturated_oil_viscosity", "undersaturated_oil_viscosity", "oil_compressibility", "hydrocarbon_ift", "gas_zfactor", "gas_viscosity", "gas_critical_properties", "oil_heat_capacity", "choke_slip", "eos", "ipr". Omit to list all categories. |
 
 ### Example: flow category
 

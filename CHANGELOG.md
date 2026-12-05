@@ -20,6 +20,29 @@ Each release lists its changes under these headings:
 
 ## Unreleased
 
+## 1.0.76 — 2026-12-05
+
+### Added
+
+- `calculate_esp_drive`: One drive (ESP motor or surface electric motor with its VSD, transformer, cable and cooling) at a shaft demand: load, current, voltages, losses, surface power, housing and winding temperatures.
+- `calculate_hydrocyclone`: Deoiling hydrocyclone: calibrated inlet and outlet losses with a corrected grade curve or a reduced migration model, closed by the exact carrier-water split; recoveries, outlet oil-in-water, cut sizes and port pressures.
+- `convert_to_black_oil`: Turn an EOS composition into a black-oil fluid: an oil matched to its separator test and differential liberation, or a gas with its condensate-gas ratio.
+- `forecast_material_balance`: Forecast a field of tanks beyond its history: rates in and pressures out, or pressures in and production out, with the gas-oil ratio and water cut from the tank's fractional flow or its last history.
+- `match_material_balance`: Match a field of tanks to measured reservoir pressures: zone and connection properties moved between limits by an interior-point least-squares search, with standard errors and correlations.
+- `welltest_deconvolve`: Pressure-rate deconvolution (von Schroeter) of a multi-rate history into the well's constant-unit-rate response and its derivative, with the initial pressure, regularisation by the discrepancy principle, per-period misfits and regime identification of the result.
+- `welltest_detect`: Shut-in, falloff, drawdown and injection detection: every candidate with onset, features, score, class and reason codes.
+- `welltest_diagnose`: Pressure change and Bourdet derivative of a measured buildup or drawdown against the superposition time, with a semilog line (k, skin, p*) and the radius of investigation.
+- `welltest_fit`: Bounded Levenberg–Marquardt regression of a pressure-transient model on measured data with calibrated 95% intervals, correlations and residual diagnostics.
+- `welltest_qc`: Gauge quality control: resolution, noise floor, spikes, gaps, frozen stretches, out-of-range samples; nothing dropped.
+- `welltest_rta_diagnose`: Rate-transient diagnostics of a production history: material-balance time, Blasingame and NPI integrals and derivatives, Agarwal-Gardner coordinates, flowing material balance (pore volume, in place; with a tank description, for gas and for oil below its bubble point, with a P10/P50/P90 range) and an Arps decline with P10/P50/P90 forecast.
+- `welltest_rta_fit`: Match the reservoir model to the whole production history (variable rate, variable pressure) by superposition; returns the fitted parameters with intervals and the model pressure at the fitted samples.
+- `welltest_rta_forecast`: Constant-pressure production forecast from the fitted reservoir model, honouring the pressure history by superposition, with P10/P50/P90 bands from the fit covariance.
+- `welltest_simulate`: Forward pressure-transient model of one well for a rate history: Laplace-domain composition of reservoir, well, boundary, skin and storage, superposed in time.
+- `welltest_static_pressure`: p* by Horner on the radial plateau, average drainage pressure (MBH through the model, or Dietz), shut-in pressure at a reference elapsed time.
+- `welltest_surveillance_review`: Record the engineer's accept-or-reject decision on a needs_review event; returns the chained snapshot.
+- `welltest_surveillance_step`: One pass of the time-lapse well-test loop: detect, synchronise, fit against the reference, decide, notify; returns the chained snapshot.
+- `welltest_sync_rates`: Step rate history aligned to an event: zero from t0, full detail before it, earlier history merged with volume conserved.
+
 ## 1.0.65 — 2026-11-14
 
 The clients now take the engine's version number: this release was generated

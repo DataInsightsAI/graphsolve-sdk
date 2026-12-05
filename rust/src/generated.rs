@@ -4,15 +4,15 @@
 //! Run `python emit/emit_rust.py` after a spec change; CI fails if this
 //! file and the spec disagree.
 //!
-//! Engine API version: 1.0.65
-//! Tools: 103
+//! Engine API version: 1.0.76
+//! Tools: 121
 
 use serde::{Deserialize, Serialize};
 
 use crate::{GraphSolve, Result, ToolResponse};
 
 /// Every tool this client knows about, in the order the API lists them.
-pub const TOOL_NAMES: [&str; 103] = [
+pub const TOOL_NAMES: [&str; 121] = [
     "adjust_composition_to_gor",
     "adjust_composition_to_phase_ratio",
     "aggregate_type_well",
@@ -27,10 +27,12 @@ pub const TOOL_NAMES: [&str; 103] = [
     "calculate_corrosion_rate",
     "calculate_critical_point",
     "calculate_erosional_velocity",
+    "calculate_esp_drive",
     "calculate_fluid_properties",
     "calculate_gas_dew_point",
     "calculate_heater_cooler",
     "calculate_hydrate_temperature",
+    "calculate_hydrocyclone",
     "calculate_isenthalpic_temperature",
     "calculate_jt_valve",
     "calculate_mmp",
@@ -57,10 +59,12 @@ pub const TOOL_NAMES: [&str; 103] = [
     "compare_pipeline_correlations",
     "compare_pressure_drop_correlations",
     "compute_statistics",
+    "convert_to_black_oil",
     "convert_units",
     "evaluate_flow_assurance_profile",
     "fit_decline",
     "flash_to_surface",
+    "forecast_material_balance",
     "generate_decline",
     "generate_ipr_curve",
     "generate_phase_envelope",
@@ -78,6 +82,7 @@ pub const TOOL_NAMES: [&str; 103] = [
     "list_transient_solvers",
     "match_fetkovich_ab",
     "match_forchheimer_ab",
+    "match_material_balance",
     "match_parameters",
     "match_productivity_index",
     "match_pvt",
@@ -116,6 +121,19 @@ pub const TOOL_NAMES: [&str; 103] = [
     "trickle_detail",
     "tune_mpfm_allocation",
     "validate_solver_payload",
+    "welltest_deconvolve",
+    "welltest_detect",
+    "welltest_diagnose",
+    "welltest_fit",
+    "welltest_qc",
+    "welltest_rta_diagnose",
+    "welltest_rta_fit",
+    "welltest_rta_forecast",
+    "welltest_simulate",
+    "welltest_static_pressure",
+    "welltest_surveillance_review",
+    "welltest_surveillance_step",
+    "welltest_sync_rates",
 ];
 
 /// Internal corrosion rate model.
@@ -563,8 +581,8 @@ pub struct AdjustCompositionToPhaseRatioParams {
 pub struct AggregateTypeWellParams {
     /// Type-well request as a JSON string: `{ "wells": \[{ "eur"? | "decline"? |
     /// "history"?, "normalization_value"? }, ...\], "horizon"?, "economic_limit"?,
-    /// "normalize_to"?, "percentiles"?: \[10,50,90\], "program"?: { "n_wells",
-    /// "iterations"?, "seed"? } }`.
+    /// "max_life"?, "normalize_to"?, "percentiles"?: \[10,50,90\], "program"?: {
+    /// "n_wells", "iterations"?, "seed"? } }`.
     pub type_well_json: serde_json::Value,
 }
 
@@ -611,9 +629,16 @@ pub struct AnalyseTurboPerformanceParams {
 /// Arguments for [`GraphSolve::analyze_material_balance`](crate::GraphSolve::analyze_material_balance).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct AnalyzeMaterialBalanceParams {
-    /// Analysis request as a JSON string: `{ "method": "gas_pz", "gp": \[...\],
-    /// "p_over_z": \[...\] }` or `{ "method": "havlena_odeh", "f": \[...\], "et":
-    /// \[...\] }`.
+    /// Analysis request as a JSON string, by `method`:  - `history`: `{reservoir}`,
+    /// the field as `run_material_balance`   takes it, with a measured
+    /// `reservoir_pressure` on two or more   points of a history. Returns per zone
+    /// a `table` of columns at the   measured pressures and the `lines` that fit
+    /// them. - `gas_pz`: `{gp, p_over_z}`. - `overpressured_gas_pz`: `{gp,
+    /// pressure, p_over_z,   effective_compressibility, initial_pressure?}`. -
+    /// `roach`: `{gp, pressure, p_over_z, initial_pressure?,  
+    /// initial_p_over_z?}`. - `cole`: `{gp, f, eg}`. - `havlena_odeh`: `{f, et}`. - `campbell`: `{f,
+    /// et}`. - `gas_cap`: `{f, eo, eg, efw?}`. - `water_drive`: `{f, et, we}`.
+    /// Columns are arrays of equal length in any consistent units.
     pub analysis_json: serde_json::Value,
 }
 
@@ -879,6 +904,27 @@ pub struct CalculateErosionalVelocityParams {
     pub c_factor: Option<f64>,
 }
 
+/// Arguments for [`GraphSolve::calculate_esp_drive`](crate::GraphSolve::calculate_esp_drive).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CalculateEspDriveParams {
+    /// The drive, as a network drive node's `drive_data` without `driven`.
+    /// `setting` and `motor.rated_speed` are required here.
+    pub drive: serde_json::Value,
+    /// Shaft power the driven machine demands, in W.
+    pub shaft_power: f64,
+    /// The liquid past the motor. Omitted: no cooling velocity or housing
+    /// temperature.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub coolant: Option<serde_json::Value>,
+    /// Drive frequency in Hz, replacing the drive's own setting.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub frequency: Option<f64>,
+    /// Temperature of the stream at the motor in K (default 350), for the cable
+    /// resistance and the cooling.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub intake_temperature: Option<f64>,
+}
+
 /// Arguments for [`GraphSolve::calculate_fluid_properties`](crate::GraphSolve::calculate_fluid_properties).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct CalculateFluidPropertiesParams {
@@ -963,6 +1009,37 @@ pub struct CalculateHydrateTemperatureParams {
     /// has no acid-gas term, so H2S acts only through gas_gravity.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub h2s_mole_fraction: Option<f64>,
+}
+
+/// Arguments for [`GraphSolve::calculate_hydrocyclone`](crate::GraphSolve::calculate_hydrocyclone).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CalculateHydrocycloneParams {
+    /// What is prescribed: kind `rating`, `pressure_driven` or
+    /// `flow_with_outlet_pressures`
+    pub boundary: serde_json::Value,
+    /// Identifier of the calibration record the coefficients come from
+    pub calibration_id: String,
+    /// Dispersed species with their size distributions, on a `mass_fractions` or
+    /// `volume_fractions` basis; the carrier water is the remainder
+    pub feed: serde_json::Value,
+    /// Reference liner geometry; `liner_count` identical liners share the feed
+    pub geometry: serde_json::Value,
+    /// Identifier of the liner geometry the coefficients were fitted to
+    pub geometry_id: String,
+    /// Calibrated loss coefficients k_c (inlet), k_o (overflow), k_u (underflow)
+    pub hydraulics: serde_json::Value,
+    /// Separation model: kind `correlation` (corrected grade curve with a `fixed`
+    /// or `stokes_scaled` cut) or `mechanistic` (prescribed swirl, terminal slip
+    /// and plug-flow transit through the body segments)
+    pub mode: serde_json::Value,
+    /// Fluid properties at the operating state
+    pub properties: serde_json::Value,
+    /// Tolerances and iteration limits; defaults when absent
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub numerics: Option<serde_json::Value>,
+    /// Calibrated operating ranges. Absent, the result is marked unvalidated
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub validity_envelope: Option<serde_json::Value>,
 }
 
 /// Arguments for [`GraphSolve::calculate_isenthalpic_temperature`](crate::GraphSolve::calculate_isenthalpic_temperature).
@@ -1229,8 +1306,7 @@ pub struct CalculatePumpParams {
     pub inlet_pressure: f64,
     /// Suction temperature in Kelvin.
     pub inlet_temperature: f64,
-    /// Multistage centrifugal pump on stage curves, with an optional ESP drive
-    /// train. Replaces `head_curve`.
+    /// Multistage centrifugal pump on stage curves. Replaces `head_curve`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub centrifugal: Option<serde_json::Value>,
     /// Compositional stream in place of `fluid`: components, mole fractions and a
@@ -1238,6 +1314,14 @@ pub struct CalculatePumpParams {
     /// the stream at its own pressure and temperature.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub composition: Option<serde_json::Value>,
+    /// The drive turning a `centrifugal` pump, as a network drive node's
+    /// `drive_data` without `driven`: motor, variable-speed drive, transformer,
+    /// cable and cooling. Its `setting` defaults to the block's `speed`, its
+    /// motor's `rated_speed` to the first section's `reference_speed`. With it the
+    /// result carries the drive's frequency, load, current, voltages, losses and
+    /// surface power.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub drive: Option<serde_json::Value>,
     /// Hydraulic efficiency (0-1) of a head-curve pump, and of any section without
     /// a stage-curve efficiency. Needed only then.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1266,6 +1350,12 @@ pub struct CalculatePumpParams {
     /// speed; it scales with speed squared (default: 0, no check).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub npsh_required: Option<f64>,
+    /// Fixed pressure rise in MPa, in place of curves: the pump delivers it
+    /// whatever the flow, the scalar `efficiency` (0.6 when omitted) gives the
+    /// shaft power and heat, and a `centrifugal` block and `drive` beside it give
+    /// `implied_speed_rpm` and the motor figures.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pressure_rise: Option<f64>,
 }
 
 /// Arguments for [`GraphSolve::calculate_pump_head`](crate::GraphSolve::calculate_pump_head).
@@ -1801,6 +1891,23 @@ pub struct ComputeStatisticsParams {
     pub statistics_json: serde_json::Value,
 }
 
+/// Arguments for [`GraphSolve::convert_to_black_oil`](crate::GraphSolve::convert_to_black_oil).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ConvertToBlackOilParams {
+    /// Conversion configuration as a JSON object (or string): `{ "composition":
+    /// ..., "input": ... }`. The composition is as for the PVT experiment tools.
+    /// `input`: `temperature_k` (reservoir, K) and `overall_composition` (mole
+    /// fractions) are required. Optional: `reservoir_pressure_mpa` (MPa; the top of
+    /// the liberation when above the bubble point), `separator_stages` (each
+    /// `temperature_k`, `pressure_mpa`; default the composition's stages) and
+    /// `match_options` (`match_pvt` config fields: the correlation names,
+    /// `oil_compressibility_treatment`, `watson_characterisation_factor`).
+    /// `gas_specific_gravity`, `stock_tank_oil_api` and `gas_to_oil_ratio_scf_stb`
+    /// come from the separator test and are refused in `match_options`, as is an
+    /// unknown field.
+    pub experiment_json: serde_json::Value,
+}
+
 /// Arguments for [`GraphSolve::convert_units`](crate::GraphSolve::convert_units).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ConvertUnitsParams {
@@ -1888,6 +1995,44 @@ pub struct FlashToSurfaceParams {
     /// 288.71 K). Give with separator_pressures_mpa.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub separator_temperatures_k: Option<Vec<f64>>,
+}
+
+/// Arguments for [`GraphSolve::forecast_material_balance`](crate::GraphSolve::forecast_material_balance).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct ForecastMaterialBalanceParams {
+    /// The reservoir-system definition of `run_material_balance`
+    /// (`production_zones`, `connections`, `production_history`) with a `forecast`
+    /// list, one entry per zone to forecast: `{production_zone_id, points,
+    /// phase_split?, production_start_date?}`.  - `points`: the forecast's dates in
+    /// time order, after the last date   of the zone's history and of the histories
+    /// of the zones connected   to it. Each is `{production_date, ...}` with either
+    /// `reservoir_pressure` \[MPa\], the tank pressure at the date, from   which
+    /// the production follows; or one or more of `oil_rate`,   `gas_rate` and
+    /// `water_rate` \[Sm³/day\], averages over the interval   that ends at the
+    /// date, from which the pressure follows. A zone may   mix the two from one
+    /// date to the next. Optional   `water_injection_rate` and `gas_injection_rate`
+    /// \[Sm³/day\] on   either kind of point. - `phase_split`: how the zone's oil,
+    /// gas and water are produced   together. `"fractional_flow"` takes each
+    /// reservoir phase in   proportion to its mobility kr/μ at the tank's
+    /// saturations, with   the zone's `relative_permeability`,
+    /// `residual_oil_saturation` and   `critical_gas_saturation`, so the gas-oil
+    /// ratio and water cut move   with the tank. `"history"` keeps the proportions
+    /// of the last   interval of the zone's production history. Default
+    /// `fractional_flow` for a zone that gives `relative_permeability`   (or has no
+    /// production history), `history` otherwise. - `production_start_date`: for a
+    /// zone with no production history,   which is then forecast from its initial
+    /// state.  With rates, the phases given are produced as given and the others
+    /// follow from the split, in proportion to the first of oil, gas and water that
+    /// is given. With a pressure, the pressure runs in a straight line from the
+    /// date before, and the production is what brings the tank to it; connected
+    /// zones are solved together. A pressure the tank is already below with nothing
+    /// produced cannot be met: the zone produces nothing there and `warnings` says
+    /// so.  The result is `run_material_balance`'s, every zone by date, with the
+    /// forecast's dates after the history's and flagged `forecast: true`. A
+    /// forecast point adds `producing_gas_oil_ratio` \[Sm³/Sm³\] and `water_cut`
+    /// over the interval that ends at it; its `average_*` rates \[Sm³/day\] and
+    /// cumulatives are the forecast production.
+    pub reservoir_json: serde_json::Value,
 }
 
 /// Arguments for [`GraphSolve::generate_decline`](crate::GraphSolve::generate_decline).
@@ -2070,7 +2215,9 @@ pub struct ImportPrpFluidParams {
 /// Arguments for [`GraphSolve::list_correlations`](crate::GraphSolve::list_correlations).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ListCorrelationsParams {
-    /// Optional category filter. One of: "flow", "bubble_point", "oil_viscosity",
+    /// Optional category filter. One of: "flow", "bubble_point",
+    /// "formation_volume_factor", "oil_viscosity", "dead_oil_viscosity",
+    /// "saturated_oil_viscosity", "undersaturated_oil_viscosity",
     /// "oil_compressibility", "hydrocarbon_ift", "gas_zfactor", "gas_viscosity",
     /// "gas_critical_properties", "oil_heat_capacity", "choke_slip", "eos", "ipr".
     /// Omit to list all categories.
@@ -2124,6 +2271,59 @@ pub struct MatchForchheimerAbParams {
     pub inflow_model: serde_json::Value,
 }
 
+/// Arguments for [`GraphSolve::match_material_balance`](crate::GraphSolve::match_material_balance).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct MatchMaterialBalanceParams {
+    /// The reservoir-system definition of `run_material_balance`
+    /// (`production_zones`, `connections`, `production_history`) with a `fit` block
+    /// beside them. History points carry the measured `reservoir_pressure` \[MPa\]
+    /// to match; points without one are balanced but not matched. Connected zones
+    /// are matched together.  `fit`: `{parameters, observations?, constraints?,
+    /// options?}`. - `parameters`: what may move. Each is a property name alone
+    /// (that   property of every zone with a history), or   `{zone | connection:
+    /// \[id, id\], property, min?, max?, initial?,   scale?}`, or a multiplier
+    /// `{name, multiplies: \[{zone |   connection, property}, ...\], min?, max?}`
+    /// that scales several   values together. Zone properties: `stoiip`, `giip`
+    /// \[MMSm³\],   `gas_cap_ratio` (gas cap pore volume over oil pore volume; the
+    /// better variable than `giip` beside `stoiip`), `pressure`,
+    /// `water_saturation`, `formation_compressibility`,   `water_compressibility`,
+    /// `residual_oil_saturation`,   `critical_gas_saturation`, `reference_depth`,
+    /// `dissolved_gas_ratio`, `reference_oil_density`,   `reference_gas_mw`,
+    /// `salinity`, `aquifer.initial_pressure`,   `aquifer.max_influx`,
+    /// `aquifer.productivity_index`,   `aquifer.aquifer_constant`,
+    /// `aquifer.td_per_time`, and
+    /// `relative_permeability.<oil|gas|water>.<exponent|endpoint>`.   Connection
+    /// properties: `flow_coefficient`,   `flow_potential_boundary`,
+    /// `fluid_phase_fractions.<gas|oil|water>`.   `min` and `max` are the limits
+    /// the value stays within; without   them a property takes a default range
+    /// (volumes, aquifer constants   and transmissibility three decades either side
+    /// of the starting   value). `scale` is `linear` or `log`. The starting value
+    /// is the   one the model gives unless `initial` is set. - `observations`:
+    /// `{type: "pressure", sigma?, zone?}` sets the   uncertainty of the measured
+    /// pressures \[MPa\], default 0.1 (a history   point's own
+    /// `reservoir_pressure_sigma` comes first). Further   measurements, each with
+    /// `value` and `sigma`: `{type:   "pressure_difference", zones: \[a, b\],
+    /// date}` (a less b),   `{type: "saturation", zone, phase, date}`, `{type:
+    /// "influx", zone,   date}` (cumulative aquifer influx), `{type: "transfer",
+    /// zone,   component, date}` (net oil, gas or water the zone's connections
+    /// have brought it). `{type: "prior", zone | connection, property,   value,
+    /// sigma}` (or `name` for a multiplier) is an independent   estimate of a
+    /// fitted quantity. A `date` is a `production_date` of   the zone's history, or
+    /// "last". - `constraints`: `{sum: \[{zone, property}, ...\], min?, max?}`
+    /// limits   the sum of properties, fitted or not; `{result: {zone, quantity,
+    /// date}, min?, max?}` limits a result, `quantity` one of
+    /// `reservoir_pressure`, `so`, `sg`, `sw`, `we`, `net_oil_received`,
+    /// `net_gas_received`, `net_water_received`. - `options`: `{solver?, starts?,
+    /// hessian?, loss?, huber_limit?,   max_iterations?, tolerance?, threads?}`.
+    /// `solver` is   `interior_point` (default) or `levenberg_marquardt`, which
+    /// fits   `stoiip`, `giip` and aquifer constants of a model of one zone only
+    /// and serves as a check. `starts` searches from several starting   points and
+    /// keeps the best. `loss` is `squared` (default) or   `huber`, which holds
+    /// outliers.  The earlier form `{parameters: \[names\], bounds: {name:
+    /// \[lowest, highest\]}, production_zone_id?, max_iterations?}` is still read.
+    pub reservoir_json: serde_json::Value,
+}
+
 /// Arguments for [`GraphSolve::match_parameters`](crate::GraphSolve::match_parameters).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct MatchParametersParams {
@@ -2160,15 +2360,24 @@ pub struct MatchProductivityIndexParams {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct MatchPvtParams {
     /// PVT-match configuration as a JSON object (or string): `{ "config": ...,
-    /// "lab": ... }`. `config` is the starting fluid, in FIELD UNITS:
-    /// `gas_specific_gravity` (air = 1), `stock_tank_oil_api` (degrees API) and
-    /// `gas_to_oil_ratio_scf_stb` (scf/STB, not Sm3/Sm3), all required; the search
-    /// ranges `sg_range_fraction` (default 0.10), `api_range_absolute` (degrees
-    /// API, default 3.0) and `gor_range_fraction` (default 0.05), `max_iterations`
-    /// (default 200) and `tolerance` (default 1e-8) are optional. `lab` is SI:
-    /// `measured_pb_mpa` (MPa), `temperature_k` (K) and `pressures_mpa` (MPa) are
-    /// required; `measured_rs` (Sm3/Sm3), `measured_bo`, `measured_viscosity`
-    /// (Pa.s) and `measured_density` (kg/m3) are optional, one value per pressure.
+    /// "lab": ... }`. `config` is the fluid, in FIELD UNITS: `gas_specific_gravity`
+    /// (air = 1), `stock_tank_oil_api` (degrees API) and `gas_to_oil_ratio_scf_stb`
+    /// (scf/STB, not Sm3/Sm3), all required. Optional in `config`: the correlations
+    /// to match, by the names of a black-oil fluid
+    /// (`saturation_pressure_correlation`, `solution_gas_ratio_correlation`,
+    /// `formation_volume_factor_correlation`, `oil_compressibility_correlation`,
+    /// `oil_viscosity_correlation`, `dead_oil_viscosity_correlation`,
+    /// `saturated_oil_viscosity_correlation`,
+    /// `undersaturated_oil_viscosity_correlation`),
+    /// `watson_characterisation_factor` and `oil_compressibility_treatment`
+    /// (`select`, the default, or `match`). `lab` is SI: `measured_pb_mpa` (MPa),
+    /// `temperature_k` (K) and `pressures_mpa` (MPa) are required; `measured_rs`
+    /// (Sm3/Sm3), `measured_bo`, `measured_viscosity` (Pa.s) and `measured_density`
+    /// (kg/m3) are optional, one value per pressure. Also optional in `lab`:
+    /// `pb_at_temperatures`, a list of `{ "temperature_k", "pb_mpa" }` bubble
+    /// points at other temperatures. They choose the bubble-point correlation by
+    /// its temperature dependence; the multiplier is still set by `measured_pb_mpa`
+    /// at `temperature_k`.
     pub match_json: serde_json::Value,
 }
 
@@ -2233,12 +2442,13 @@ pub struct OptimiseNetworkParams {
     /// variables, in their   unit. - `settings`: `max_iter` (default 200), `tol`
     /// (1e-4), `max_cpu_time`   (60 s), `print_level` (5), `gradient_method`
     /// (`sensitivity`, the   default, or `finite_difference`) and
-    /// `degeneracy_check` (default   true: probe the free directions at the answer
-    /// and report flat ones   in `diagnostics`). `acceptable_tol` is accepted but
-    /// not used: the   interior-point backend has no matching option.  The result
-    /// carries `status`, `objective_value`, each variable's initial and optimised
-    /// value, each constraint's value and whether it holds, `iterations`, and the
-    /// solved network in `network_output`.
+    /// `degeneracy_check` (default   false; true probes the free directions at the
+    /// answer and reports   flat ones in `diagnostics`, at about a network solve
+    /// per variable).   `acceptable_tol` is accepted but not used: the   interior-
+    /// point backend has no matching option.  The result carries `status`,
+    /// `objective_value`, each variable's initial and optimised value, each
+    /// constraint's value and whether it holds, `iterations`, and the solved
+    /// network in `network_output`.
     pub optimisation_json: serde_json::Value,
 }
 
@@ -2474,27 +2684,111 @@ pub struct RunMaterialBalanceParams {
     /// Reservoir-system definition: `{production_zones, connections,
     /// production_history}`. Volumes are million standard m³ (MMSm³), pressures
     /// MPa.  - `production_zones`, one tank each: `id` (integer), `stoiip`
-    /// \[MMSm³\], optional `giip` \[MMSm³\] for a gas cap, `pressure` (initial
+    /// \[MMSm³\], optional `giip` \[MMSm³\] for a gas cap (or `gas_cap_ratio`,
+    /// the gas cap's pore volume over the oil's, in its place), `pressure` (initial
     /// reservoir pressure) \[MPa\], `temperature` \[K\], `reference_depth`   \[m\],
     /// `average_tank_porosity` and `average_tank_water_saturation`   (fractions),
-    /// and `tank_fluid_data`: exactly two fluids, the   reservoir oil then the
-    /// connate water, each the fluid object of   `calculate_fluid_properties`.
-    /// Optional `initial_gas_oil_contact`   and `initial_water_hydrocarbon_contact`
-    /// \[m\],   `fixed_formation_compressibility` \[1/MPa\] (else estimated from
-    /// porosity) and `fixed_water_compressibility` \[1/MPa\]. - `connections`:
-    /// `{container1_id, container2_id, flow_coefficient}`   between zones. Accepted
-    /// but not yet used: each zone is balanced on   its own. May be empty. -
-    /// `production_history`: `{production_zone_id, production_start_date,
+    /// and `tank_fluid_data`: exactly two fluids, the   reservoir oil (`fluid_type`
+    /// "oil") then the connate water   (`fluid_type` "water"), each the fluid
+    /// object of   `calculate_fluid_properties`, where only `fluid_type` is
+    /// required.   The oil's `dissolved_gas_ratio` sets its bubble point; a gas cap
+    /// belongs with an initial `pressure` at that bubble point. Optional
+    /// `initial_gas_oil_contact` and `initial_water_hydrocarbon_contact`   \[m\],
+    /// `fixed_formation_compressibility` \[1/MPa\] (else estimated   from porosity)
+    /// and `fixed_water_compressibility` \[1/MPa\] (else   from the water density
+    /// correlation). Optional   `residual_oil_saturation` and
+    /// `critical_gas_saturation` (fractions   of the pore volume, default 0): the
+    /// oil and free gas at or below   them do not flow through the zone's
+    /// connections. Optional   `relative_permeability`: `{oil?, gas?, water?}`,
+    /// each phase either   `{exponent?, endpoint?}` (Corey: kr = endpoint·Sⁿ, S the
+    /// phase's   saturation above its immobile saturation as a fraction of its
+    /// range; defaults 1 and 1, a straight line) or `{table: \[\[saturation,
+    /// kr\], ...\]}` (saturation a fraction of the pore volume, increasing;
+    /// straight lines between rows, level beyond the ends). They set how   readily
+    /// each phase leaves through connections and may take any   shape. Optional
+    /// `aquifer`:   `{model: "fetkovich", aquifer_initial_pressure \[MPa\],
+    /// max_influx   \[million reservoir m³\], productivity_index \[million
+    /// m³/day/MPa\]}`,   or `{model: "carter_tracy" | "van_everdingen_hurst",
+    /// aquifer_initial_pressure \[MPa\], aquifer_constant \[million m³/MPa\],
+    /// td_per_time \[1/day\]}`.    A gas tank is a zone whose first tank fluid has
+    /// `fluid_type`   "gas" (its `reference_gas_mw` the separator gas's): it is
+    /// sized by   `giip` \[MMSm³ of separator gas\] and takes no `stoiip`. Optional
+    /// `condensate_gas_ratio` \[Sm³/Sm³\] is the stock-tank condensate the   gas
+    /// carries, which stays in the gas phase in the reservoir; the   gas fluid's
+    /// `reference_oil_density` is the condensate's density   (default 780 kg/m³)
+    /// and `condensate_molecular_weight` \[g/mol\] its   molecular weight (default
+    /// from the density). Produced condensate   goes in `cumulative_oil_produced`.
+    /// For an overpressured or compacting reservoir, any zone takes
+    /// `formation_compressibility_table`: `\[\[pressure MPa,   compressibility
+    /// 1/MPa\], ...\]` in place of   `fixed_formation_compressibility`, summed over
+    /// the pressure drop;   and `associated_water_ratio`: water-bearing pore volume
+    /// in   pressure communication with the zone (non-pay rock, a small   aquifer)
+    /// as a ratio to the zone's own pore volume.    A compositional tank is a zone
+    /// with `composition`:   `{component_names: \[...\] (database names) or
+    /// components: \[{name,   molecular_weight?, specific_gravity?,
+    /// boiling_point?}\],   mole_fractions: \[...\], eos_model? ("PengRobinson"
+    /// default or   "SoaveRedlichKwong"), separator_temperatures? \[K\] and
+    /// separator_pressures? \[MPa\] (one per stage, stock tank last; default   one
+    /// stage at standard conditions), oil_mole_fractions?}`. Its
+    /// `tank_fluid_data` holds only the water. `giip` sizes the gas by   its
+    /// separator gas and the composition is the reservoir gas; with   `stoiip`
+    /// alone the composition is an oil. With both, the zone is   a gas with an oil
+    /// leg: the composition is the gas, and the oil is   the one in equilibrium
+    /// with it at the contact (the liquid the gas   drops at its dew point;
+    /// `initial_gas_oil_contact` moves the   contact pressure down the gas column
+    /// from `reference_depth`),   unless `oil_mole_fractions` gives it.
+    /// Compositional zones take   connections to one another, where they list the
+    /// same components   in the same order: the reservoir liquid and vapour each
+    /// flow with   their own composition, and a zone's `net_gas_received` is the
+    /// hydrocarbon its connections have brought, counted as gas. A   connection
+    /// cannot join a compositional zone to one without a   composition. -
+    /// `connections`: transmissible connections between zones, each
+    /// `{container1_id, container2_id, flow_coefficient,
+    /// flow_potential_boundary?, flow_direction?, fluid_phase_fractions?}`.   May
+    /// be empty. `flow_coefficient` is the transmissibility \[mD·m\]   (1
+    /// cP·rm³/day/bar = 117.3 mD·m). Each phase flows down its own   potential: the
+    /// pressure difference between the zones less the   phase's gravity head
+    /// between their `reference_depth`s, the depth   each zone's pressure is given
+    /// at.   `flow_potential_boundary` \[MPa\] is the threshold the potential
+    /// difference must exceed before the connection flows (default   0.00069 MPa,
+    /// 0.1 psi). `flow_direction`: absent for both ways, 0   closed, 1 first zone
+    /// to second only, 2 second to first only.   `fluid_phase_fractions`: the
+    /// connection's relative permeabilities   to \[gas, oil, water\], each 0 to 1;
+    /// absent, each phase's is its   share of the upstream zone's mobile pore
+    /// volume. - `production_history`: `{production_zone_id, production_start_date,
     /// data_points}` per zone, each data point `{production_date,   time_days?,
     /// reservoir_pressure? (a measured pressure \[MPa\], reported   against the
-    /// balanced one), cumulative_oil_produced,   cumulative_gas_produced,
-    /// cumulative_water_produced,   cumulative_water_injected,
-    /// cumulative_gas_injected}` with the   cumulatives in MMSm³ and the oil
-    /// cumulative above zero.  There is no aquifer: water influx is not part of
-    /// this balance (see `calculate_aquifer_influx` for an analytical estimate).
-    /// The result is, per zone and date, the balanced reservoir pressure, the PVT
-    /// at it (Bo, Bg, Rs, compressibilities), saturations, the Havlena-Odeh terms
-    /// F, Eo and Eg, and the recovery factor.
+    /// balanced one), reservoir_pressure_sigma? (its   uncertainty \[MPa\], which
+    /// match_material_balance reads), cumulative_oil_produced,
+    /// cumulative_gas_produced, cumulative_water_produced,
+    /// cumulative_water_injected, cumulative_gas_injected}` with the   cumulatives
+    /// in MMSm³, each counted from the start of production.  A zone's aquifer
+    /// answers the tank's own pressure history: its cumulative influx We is solved
+    /// with each date's pressure, which needs the points in time order. Without
+    /// `aquifer` there is no water influx in the balance. Connected zones are
+    /// marched through time together, with cumulatives taken as straight lines
+    /// between a zone's dates; every connected zone is reported, a zone with no
+    /// history at the others' dates, and each point carries what the connections
+    /// have brought the zone (`net_oil_received`, `net_gas_received`,
+    /// `net_water_received` \[MMSm³\]). The result is, per zone and date, the
+    /// balanced reservoir pressure, the PVT at it (Bo, Bg, Bw, Rs, bubble point,
+    /// compressibilities), saturations, the Havlena-Odeh terms F, Eo, Eg and Efw,
+    /// the aquifer influx `we`, and the recovery factor Np/N. Rs follows the
+    /// pressure below the bubble point. A date the tank cannot balance fails the
+    /// call; inconsistent inputs are reported in `warnings`.  Gas and compositional
+    /// zones also report `z_factor` (both phases together where there are two),
+    /// `p_over_z` \[MPa\], `condensate_gas_ratio` (the reservoir gas's surface
+    /// yield), `gas_equivalent_produced` and `gas_equivalent_in_place` \[MMSm³, the
+    /// condensate counted as gas\]. A gas tank's F, Eg and Efw are per unit of gas,
+    /// so F = G·(Eg + Efw) + We. A compositional zone flashes its contents at each
+    /// pressure: `so` is the liquid saturation (condensate dropped below the dew
+    /// point, or the oil leg), `bo`, `rs` and `bg` are those of the phases present,
+    /// and F, Eo and Eg are null. Its produced gas and oil are taken from the
+    /// reservoir vapour and liquid in the amounts that give both at the surface;
+    /// `oil_unmatched` and `gas_unmatched` \[MMSm³\] are what of the history the
+    /// phases could not give (a condensate yield below the reservoir gas's shows as
+    /// `oil_unmatched` below zero). Its history is marched in time order and its
+    /// cumulatives must not fall.
     pub reservoir_json: serde_json::Value,
 }
 
@@ -2549,8 +2843,12 @@ pub struct RunNodalStudyParams {
     /// `optimise_network` and up to 5 values (any further values are ignored), each
     /// adding an IPR and VLP overlay.  Returns `ipr` and `vlp` curves of `{pressure
     /// \[MPa\], rate \[kSm³/day\]}` (each VLP point flagged `converged`), the
-    /// `operating_point` where they cross, the open-flow rate `aofp`, the reservoir
-    /// pressure used and any sensitivity overlays.
+    /// stable `operating_point` (the highest-rate crossing where the VLP rises
+    /// through the IPR), an `unstable_operating_point` when the VLP also falls
+    /// through the IPR at a lower rate (the left-hand crossing of a J-shaped VLP,
+    /// where the well loads up; it alone means the well cannot flow stably), the
+    /// open-flow rate `aofp`, the reservoir pressure used and any sensitivity
+    /// overlays.
     pub nodal_json: serde_json::Value,
 }
 
@@ -3379,8 +3677,14 @@ pub struct SolveNetworkMapParams {
     /// (`total_mass` flow model, all phases summed) or `measured_phase_rates` with
     /// any of `oil`, `water`, `gas`, `injection_gas` (`multiphase` flow model, set
     /// by `solve_parameters.flow_model`), in kSm^3/day at standard conditions with
-    /// variance \[(kSm^3/day)^2\]. Source inputs given a variance in
-    /// `source_sink_data.beliefs` (`multiphase` only) are estimated from the
+    /// variance \[(kSm^3/day)^2\]. A mass meter is `measured_mass_rate` on an edge
+    /// (either flow model), in kg/s with variance \[(kg/s)^2\]: the total over
+    /// every stream on the edge, lift gas and water included. A venturi's dP
+    /// transmitter is `measured_throat_dp` on a `venturi` choke edge, inlet minus
+    /// throat \[MPa, MPa^2\]. Source inputs given a variance in
+    /// `source_sink_data.beliefs` (`multiphase` only), and a pump's wear factors
+    /// given one in `pump_data.centrifugal.beliefs` (`head_factor`,
+    /// `efficiency_factor`; black-oil flow models), are estimated from the
     /// measurements. Include a `map_config` inside `solve_parameters`, or a
     /// `solver_profile` whose `solver_mode` is `map`, to tune `physics_variance`
     /// and the lambda schedule; if omitted, MAP mode is still enabled with engine
@@ -3494,6 +3798,266 @@ pub struct ValidateSolverPayloadParams {
     pub network_json: serde_json::Value,
 }
 
+/// Arguments for [`GraphSolve::welltest_deconvolve`](crate::GraphSolve::welltest_deconvolve).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct WelltestDeconvolveParams {
+    /// The operation's request, as a JSON object or a JSON string. Pressure MPa,
+    /// time hours from the start of the rate history, surface rates kSm³/day,
+    /// permeability mD, lengths m, viscosity Pa·s, compressibility 1/MPa, wellbore
+    /// storage m³/MPa.  `welltest_simulate` takes `{problem, t}`;
+    /// `welltest_diagnose` takes `{well, reservoir, fluid, rates, pressure, event,
+    /// options?}`; `welltest_fit` takes `{problem, pressure, event, options?,
+    /// fit?}`. A `problem` is `{well: {wellbore_radius}, reservoir: {thickness,
+    /// porosity, total_compressibility}, fluid: {viscosity,
+    /// formation_volume_factor}, rates: \[{t_start, q}\], model: {reservoir, well,
+    /// boundary, wellbore}, boundary_options?, params: {name: {value, bounds?,
+    /// scale?, fixed?, prior?}}}` with parameter names `k`, `skin`, `pi`, `c`, `d`,
+    /// `d1`, `d2`, `re`, `omega`, `lambda`; a parameter without bounds is fixed.
+    /// `pressure` is `{t: \[hours\], p: \[MPa\]}`, `event` is `{t0, t_end?}` with
+    /// `t0` the start of the analysed rate period.
+    pub request_json: serde_json::Value,
+}
+
+/// Arguments for [`GraphSolve::welltest_detect`](crate::GraphSolve::welltest_detect).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct WelltestDetectParams {
+    /// The operation's request, as a JSON object or a JSON string. Pressure MPa,
+    /// time hours from the start of the rate history, surface rates kSm³/day,
+    /// permeability mD, lengths m, viscosity Pa·s, compressibility 1/MPa, wellbore
+    /// storage m³/MPa.  `welltest_simulate` takes `{problem, t}`;
+    /// `welltest_diagnose` takes `{well, reservoir, fluid, rates, pressure, event,
+    /// options?}`; `welltest_fit` takes `{problem, pressure, event, options?,
+    /// fit?}`. A `problem` is `{well: {wellbore_radius}, reservoir: {thickness,
+    /// porosity, total_compressibility}, fluid: {viscosity,
+    /// formation_volume_factor}, rates: \[{t_start, q}\], model: {reservoir, well,
+    /// boundary, wellbore}, boundary_options?, params: {name: {value, bounds?,
+    /// scale?, fixed?, prior?}}}` with parameter names `k`, `skin`, `pi`, `c`, `d`,
+    /// `d1`, `d2`, `re`, `omega`, `lambda`; a parameter without bounds is fixed.
+    /// `pressure` is `{t: \[hours\], p: \[MPa\]}`, `event` is `{t0, t_end?}` with
+    /// `t0` the start of the analysed rate period.
+    pub request_json: serde_json::Value,
+}
+
+/// Arguments for [`GraphSolve::welltest_diagnose`](crate::GraphSolve::welltest_diagnose).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct WelltestDiagnoseParams {
+    /// The operation's request, as a JSON object or a JSON string. Pressure MPa,
+    /// time hours from the start of the rate history, surface rates kSm³/day,
+    /// permeability mD, lengths m, viscosity Pa·s, compressibility 1/MPa, wellbore
+    /// storage m³/MPa.  `welltest_simulate` takes `{problem, t}`;
+    /// `welltest_diagnose` takes `{well, reservoir, fluid, rates, pressure, event,
+    /// options?}`; `welltest_fit` takes `{problem, pressure, event, options?,
+    /// fit?}`. A `problem` is `{well: {wellbore_radius}, reservoir: {thickness,
+    /// porosity, total_compressibility}, fluid: {viscosity,
+    /// formation_volume_factor}, rates: \[{t_start, q}\], model: {reservoir, well,
+    /// boundary, wellbore}, boundary_options?, params: {name: {value, bounds?,
+    /// scale?, fixed?, prior?}}}` with parameter names `k`, `skin`, `pi`, `c`, `d`,
+    /// `d1`, `d2`, `re`, `omega`, `lambda`; a parameter without bounds is fixed.
+    /// `pressure` is `{t: \[hours\], p: \[MPa\]}`, `event` is `{t0, t_end?}` with
+    /// `t0` the start of the analysed rate period.
+    pub request_json: serde_json::Value,
+}
+
+/// Arguments for [`GraphSolve::welltest_fit`](crate::GraphSolve::welltest_fit).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct WelltestFitParams {
+    /// The operation's request, as a JSON object or a JSON string. Pressure MPa,
+    /// time hours from the start of the rate history, surface rates kSm³/day,
+    /// permeability mD, lengths m, viscosity Pa·s, compressibility 1/MPa, wellbore
+    /// storage m³/MPa.  `welltest_simulate` takes `{problem, t}`;
+    /// `welltest_diagnose` takes `{well, reservoir, fluid, rates, pressure, event,
+    /// options?}`; `welltest_fit` takes `{problem, pressure, event, options?,
+    /// fit?}`. A `problem` is `{well: {wellbore_radius}, reservoir: {thickness,
+    /// porosity, total_compressibility}, fluid: {viscosity,
+    /// formation_volume_factor}, rates: \[{t_start, q}\], model: {reservoir, well,
+    /// boundary, wellbore}, boundary_options?, params: {name: {value, bounds?,
+    /// scale?, fixed?, prior?}}}` with parameter names `k`, `skin`, `pi`, `c`, `d`,
+    /// `d1`, `d2`, `re`, `omega`, `lambda`; a parameter without bounds is fixed.
+    /// `pressure` is `{t: \[hours\], p: \[MPa\]}`, `event` is `{t0, t_end?}` with
+    /// `t0` the start of the analysed rate period.
+    pub request_json: serde_json::Value,
+}
+
+/// Arguments for [`GraphSolve::welltest_qc`](crate::GraphSolve::welltest_qc).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct WelltestQcParams {
+    /// The operation's request, as a JSON object or a JSON string. Pressure MPa,
+    /// time hours from the start of the rate history, surface rates kSm³/day,
+    /// permeability mD, lengths m, viscosity Pa·s, compressibility 1/MPa, wellbore
+    /// storage m³/MPa.  `welltest_simulate` takes `{problem, t}`;
+    /// `welltest_diagnose` takes `{well, reservoir, fluid, rates, pressure, event,
+    /// options?}`; `welltest_fit` takes `{problem, pressure, event, options?,
+    /// fit?}`. A `problem` is `{well: {wellbore_radius}, reservoir: {thickness,
+    /// porosity, total_compressibility}, fluid: {viscosity,
+    /// formation_volume_factor}, rates: \[{t_start, q}\], model: {reservoir, well,
+    /// boundary, wellbore}, boundary_options?, params: {name: {value, bounds?,
+    /// scale?, fixed?, prior?}}}` with parameter names `k`, `skin`, `pi`, `c`, `d`,
+    /// `d1`, `d2`, `re`, `omega`, `lambda`; a parameter without bounds is fixed.
+    /// `pressure` is `{t: \[hours\], p: \[MPa\]}`, `event` is `{t0, t_end?}` with
+    /// `t0` the start of the analysed rate period.
+    pub request_json: serde_json::Value,
+}
+
+/// Arguments for [`GraphSolve::welltest_rta_diagnose`](crate::GraphSolve::welltest_rta_diagnose).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct WelltestRtaDiagnoseParams {
+    /// The operation's request, as a JSON object or a JSON string. Pressure MPa,
+    /// time hours from the start of the rate history, surface rates kSm³/day,
+    /// permeability mD, lengths m, viscosity Pa·s, compressibility 1/MPa, wellbore
+    /// storage m³/MPa.  `welltest_simulate` takes `{problem, t}`;
+    /// `welltest_diagnose` takes `{well, reservoir, fluid, rates, pressure, event,
+    /// options?}`; `welltest_fit` takes `{problem, pressure, event, options?,
+    /// fit?}`. A `problem` is `{well: {wellbore_radius}, reservoir: {thickness,
+    /// porosity, total_compressibility}, fluid: {viscosity,
+    /// formation_volume_factor}, rates: \[{t_start, q}\], model: {reservoir, well,
+    /// boundary, wellbore}, boundary_options?, params: {name: {value, bounds?,
+    /// scale?, fixed?, prior?}}}` with parameter names `k`, `skin`, `pi`, `c`, `d`,
+    /// `d1`, `d2`, `re`, `omega`, `lambda`; a parameter without bounds is fixed.
+    /// `pressure` is `{t: \[hours\], p: \[MPa\]}`, `event` is `{t0, t_end?}` with
+    /// `t0` the start of the analysed rate period.
+    pub request_json: serde_json::Value,
+}
+
+/// Arguments for [`GraphSolve::welltest_rta_fit`](crate::GraphSolve::welltest_rta_fit).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct WelltestRtaFitParams {
+    /// The operation's request, as a JSON object or a JSON string. Pressure MPa,
+    /// time hours from the start of the rate history, surface rates kSm³/day,
+    /// permeability mD, lengths m, viscosity Pa·s, compressibility 1/MPa, wellbore
+    /// storage m³/MPa.  `welltest_simulate` takes `{problem, t}`;
+    /// `welltest_diagnose` takes `{well, reservoir, fluid, rates, pressure, event,
+    /// options?}`; `welltest_fit` takes `{problem, pressure, event, options?,
+    /// fit?}`. A `problem` is `{well: {wellbore_radius}, reservoir: {thickness,
+    /// porosity, total_compressibility}, fluid: {viscosity,
+    /// formation_volume_factor}, rates: \[{t_start, q}\], model: {reservoir, well,
+    /// boundary, wellbore}, boundary_options?, params: {name: {value, bounds?,
+    /// scale?, fixed?, prior?}}}` with parameter names `k`, `skin`, `pi`, `c`, `d`,
+    /// `d1`, `d2`, `re`, `omega`, `lambda`; a parameter without bounds is fixed.
+    /// `pressure` is `{t: \[hours\], p: \[MPa\]}`, `event` is `{t0, t_end?}` with
+    /// `t0` the start of the analysed rate period.
+    pub request_json: serde_json::Value,
+}
+
+/// Arguments for [`GraphSolve::welltest_rta_forecast`](crate::GraphSolve::welltest_rta_forecast).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct WelltestRtaForecastParams {
+    /// The operation's request, as a JSON object or a JSON string. Pressure MPa,
+    /// time hours from the start of the rate history, surface rates kSm³/day,
+    /// permeability mD, lengths m, viscosity Pa·s, compressibility 1/MPa, wellbore
+    /// storage m³/MPa.  `welltest_simulate` takes `{problem, t}`;
+    /// `welltest_diagnose` takes `{well, reservoir, fluid, rates, pressure, event,
+    /// options?}`; `welltest_fit` takes `{problem, pressure, event, options?,
+    /// fit?}`. A `problem` is `{well: {wellbore_radius}, reservoir: {thickness,
+    /// porosity, total_compressibility}, fluid: {viscosity,
+    /// formation_volume_factor}, rates: \[{t_start, q}\], model: {reservoir, well,
+    /// boundary, wellbore}, boundary_options?, params: {name: {value, bounds?,
+    /// scale?, fixed?, prior?}}}` with parameter names `k`, `skin`, `pi`, `c`, `d`,
+    /// `d1`, `d2`, `re`, `omega`, `lambda`; a parameter without bounds is fixed.
+    /// `pressure` is `{t: \[hours\], p: \[MPa\]}`, `event` is `{t0, t_end?}` with
+    /// `t0` the start of the analysed rate period.
+    pub request_json: serde_json::Value,
+}
+
+/// Arguments for [`GraphSolve::welltest_simulate`](crate::GraphSolve::welltest_simulate).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct WelltestSimulateParams {
+    /// The operation's request, as a JSON object or a JSON string. Pressure MPa,
+    /// time hours from the start of the rate history, surface rates kSm³/day,
+    /// permeability mD, lengths m, viscosity Pa·s, compressibility 1/MPa, wellbore
+    /// storage m³/MPa.  `welltest_simulate` takes `{problem, t}`;
+    /// `welltest_diagnose` takes `{well, reservoir, fluid, rates, pressure, event,
+    /// options?}`; `welltest_fit` takes `{problem, pressure, event, options?,
+    /// fit?}`. A `problem` is `{well: {wellbore_radius}, reservoir: {thickness,
+    /// porosity, total_compressibility}, fluid: {viscosity,
+    /// formation_volume_factor}, rates: \[{t_start, q}\], model: {reservoir, well,
+    /// boundary, wellbore}, boundary_options?, params: {name: {value, bounds?,
+    /// scale?, fixed?, prior?}}}` with parameter names `k`, `skin`, `pi`, `c`, `d`,
+    /// `d1`, `d2`, `re`, `omega`, `lambda`; a parameter without bounds is fixed.
+    /// `pressure` is `{t: \[hours\], p: \[MPa\]}`, `event` is `{t0, t_end?}` with
+    /// `t0` the start of the analysed rate period.
+    pub request_json: serde_json::Value,
+}
+
+/// Arguments for [`GraphSolve::welltest_static_pressure`](crate::GraphSolve::welltest_static_pressure).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct WelltestStaticPressureParams {
+    /// The operation's request, as a JSON object or a JSON string. Pressure MPa,
+    /// time hours from the start of the rate history, surface rates kSm³/day,
+    /// permeability mD, lengths m, viscosity Pa·s, compressibility 1/MPa, wellbore
+    /// storage m³/MPa.  `welltest_simulate` takes `{problem, t}`;
+    /// `welltest_diagnose` takes `{well, reservoir, fluid, rates, pressure, event,
+    /// options?}`; `welltest_fit` takes `{problem, pressure, event, options?,
+    /// fit?}`. A `problem` is `{well: {wellbore_radius}, reservoir: {thickness,
+    /// porosity, total_compressibility}, fluid: {viscosity,
+    /// formation_volume_factor}, rates: \[{t_start, q}\], model: {reservoir, well,
+    /// boundary, wellbore}, boundary_options?, params: {name: {value, bounds?,
+    /// scale?, fixed?, prior?}}}` with parameter names `k`, `skin`, `pi`, `c`, `d`,
+    /// `d1`, `d2`, `re`, `omega`, `lambda`; a parameter without bounds is fixed.
+    /// `pressure` is `{t: \[hours\], p: \[MPa\]}`, `event` is `{t0, t_end?}` with
+    /// `t0` the start of the analysed rate period.
+    pub request_json: serde_json::Value,
+}
+
+/// Arguments for [`GraphSolve::welltest_surveillance_review`](crate::GraphSolve::welltest_surveillance_review).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct WelltestSurveillanceReviewParams {
+    /// The operation's request, as a JSON object or a JSON string. Pressure MPa,
+    /// time hours from the start of the rate history, surface rates kSm³/day,
+    /// permeability mD, lengths m, viscosity Pa·s, compressibility 1/MPa, wellbore
+    /// storage m³/MPa.  `welltest_simulate` takes `{problem, t}`;
+    /// `welltest_diagnose` takes `{well, reservoir, fluid, rates, pressure, event,
+    /// options?}`; `welltest_fit` takes `{problem, pressure, event, options?,
+    /// fit?}`. A `problem` is `{well: {wellbore_radius}, reservoir: {thickness,
+    /// porosity, total_compressibility}, fluid: {viscosity,
+    /// formation_volume_factor}, rates: \[{t_start, q}\], model: {reservoir, well,
+    /// boundary, wellbore}, boundary_options?, params: {name: {value, bounds?,
+    /// scale?, fixed?, prior?}}}` with parameter names `k`, `skin`, `pi`, `c`, `d`,
+    /// `d1`, `d2`, `re`, `omega`, `lambda`; a parameter without bounds is fixed.
+    /// `pressure` is `{t: \[hours\], p: \[MPa\]}`, `event` is `{t0, t_end?}` with
+    /// `t0` the start of the analysed rate period.
+    pub request_json: serde_json::Value,
+}
+
+/// Arguments for [`GraphSolve::welltest_surveillance_step`](crate::GraphSolve::welltest_surveillance_step).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct WelltestSurveillanceStepParams {
+    /// The operation's request, as a JSON object or a JSON string. Pressure MPa,
+    /// time hours from the start of the rate history, surface rates kSm³/day,
+    /// permeability mD, lengths m, viscosity Pa·s, compressibility 1/MPa, wellbore
+    /// storage m³/MPa.  `welltest_simulate` takes `{problem, t}`;
+    /// `welltest_diagnose` takes `{well, reservoir, fluid, rates, pressure, event,
+    /// options?}`; `welltest_fit` takes `{problem, pressure, event, options?,
+    /// fit?}`. A `problem` is `{well: {wellbore_radius}, reservoir: {thickness,
+    /// porosity, total_compressibility}, fluid: {viscosity,
+    /// formation_volume_factor}, rates: \[{t_start, q}\], model: {reservoir, well,
+    /// boundary, wellbore}, boundary_options?, params: {name: {value, bounds?,
+    /// scale?, fixed?, prior?}}}` with parameter names `k`, `skin`, `pi`, `c`, `d`,
+    /// `d1`, `d2`, `re`, `omega`, `lambda`; a parameter without bounds is fixed.
+    /// `pressure` is `{t: \[hours\], p: \[MPa\]}`, `event` is `{t0, t_end?}` with
+    /// `t0` the start of the analysed rate period.
+    pub request_json: serde_json::Value,
+}
+
+/// Arguments for [`GraphSolve::welltest_sync_rates`](crate::GraphSolve::welltest_sync_rates).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct WelltestSyncRatesParams {
+    /// The operation's request, as a JSON object or a JSON string. Pressure MPa,
+    /// time hours from the start of the rate history, surface rates kSm³/day,
+    /// permeability mD, lengths m, viscosity Pa·s, compressibility 1/MPa, wellbore
+    /// storage m³/MPa.  `welltest_simulate` takes `{problem, t}`;
+    /// `welltest_diagnose` takes `{well, reservoir, fluid, rates, pressure, event,
+    /// options?}`; `welltest_fit` takes `{problem, pressure, event, options?,
+    /// fit?}`. A `problem` is `{well: {wellbore_radius}, reservoir: {thickness,
+    /// porosity, total_compressibility}, fluid: {viscosity,
+    /// formation_volume_factor}, rates: \[{t_start, q}\], model: {reservoir, well,
+    /// boundary, wellbore}, boundary_options?, params: {name: {value, bounds?,
+    /// scale?, fixed?, prior?}}}` with parameter names `k`, `skin`, `pi`, `c`, `d`,
+    /// `d1`, `d2`, `re`, `omega`, `lambda`; a parameter without bounds is fixed.
+    /// `pressure` is `{t: \[hours\], p: \[MPa\]}`, `event` is `{t0, t_end?}` with
+    /// `t0` the start of the analysed rate period.
+    pub request_json: serde_json::Value,
+}
+
 impl GraphSolve {
     /// Tune the heavy/light split of a composition to match a target surface
     /// GOR (Sm³/Sm³).
@@ -3583,8 +4147,9 @@ impl GraphSolve {
         self.call("analyse_turbo_performance", &params).await
     }
 
-    /// Straight-line material-balance diagnostics: gas p/Z → OGIP, or Havlena-
-    /// Odeh F-vs-Et → STOIIP/GIIP, with R² and drive-support intercept.
+    /// Straight-line material-balance tables and fits: from a field's measured
+    /// pressures (Havlena-Odeh, Campbell, gas cap, water drive, p/Z, corrected
+    /// p/Z, Roach, Cole), or one line over supplied columns.
     ///
     /// Costs 2 credits.
     ///
@@ -3739,6 +4304,24 @@ impl GraphSolve {
         self.call("calculate_erosional_velocity", &params).await
     }
 
+    /// One drive (ESP motor or surface electric motor with its VSD,
+    /// transformer, cable and cooling) at a shaft demand: load, current,
+    /// voltages, losses, surface power, housing and winding temperatures.
+    ///
+    /// Costs 1 credit, plus 1 per 250 ms beyond the first 0.25 s of compute.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::SolverDidNotConverge`](crate::Error::SolverDidNotConverge)
+    /// when the calculation ran and produced no answer, which is charged.
+    /// Every other variant means nothing was computed and nothing was billed.
+    pub async fn calculate_esp_drive(
+        &self,
+        params: CalculateEspDriveParams,
+    ) -> Result<ToolResponse> {
+        self.call("calculate_esp_drive", &params).await
+    }
+
     /// Black-oil PVT properties (Bo, Rs, viscosity, density, Z) of oil / gas /
     /// water at a given P/T using the selected correlations.
     ///
@@ -3807,6 +4390,25 @@ impl GraphSolve {
         params: CalculateHydrateTemperatureParams,
     ) -> Result<ToolResponse> {
         self.call("calculate_hydrate_temperature", &params).await
+    }
+
+    /// Deoiling hydrocyclone: calibrated inlet and outlet losses with a
+    /// corrected grade curve or a reduced migration model, closed by the exact
+    /// carrier-water split; recoveries, outlet oil-in-water, cut sizes and port
+    /// pressures.
+    ///
+    /// Costs 1 credit, plus 1 per 250 ms beyond the first 0.25 s of compute.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::SolverDidNotConverge`](crate::Error::SolverDidNotConverge)
+    /// when the calculation ran and produced no answer, which is charged.
+    /// Every other variant means nothing was computed and nothing was billed.
+    pub async fn calculate_hydrocyclone(
+        &self,
+        params: CalculateHydrocycloneParams,
+    ) -> Result<ToolResponse> {
+        self.call("calculate_hydrocyclone", &params).await
     }
 
     /// Outlet temperature after a constant-enthalpy (Joule-Thomson) expansion
@@ -3961,7 +4563,7 @@ impl GraphSolve {
 
     /// Centrifugal pump or ESP at one suction state on the network pump model:
     /// discharge P/T, head, power, NPSH, per-section operating range and the
-    /// ESP drive train.
+    /// drive turning it.
     ///
     /// Costs 1 credit, plus 1 per 250 ms beyond the first 0.25 s of compute.
     ///
@@ -4251,6 +4853,24 @@ impl GraphSolve {
         self.call("compute_statistics", &params).await
     }
 
+    /// Turn an EOS composition into a black-oil fluid: an oil matched to its
+    /// separator test and differential liberation, or a gas with its
+    /// condensate-gas ratio.
+    ///
+    /// Costs 5 credits, plus 1 per 500 ms beyond the first 2 s of compute.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::SolverDidNotConverge`](crate::Error::SolverDidNotConverge)
+    /// when the calculation ran and produced no answer, which is charged.
+    /// Every other variant means nothing was computed and nothing was billed.
+    pub async fn convert_to_black_oil(
+        &self,
+        params: ConvertToBlackOilParams,
+    ) -> Result<ToolResponse> {
+        self.call("convert_to_black_oil", &params).await
+    }
+
     /// Convert a value between units (pressure, rate, temperature, length,
     /// area, ...).
     ///
@@ -4310,6 +4930,24 @@ impl GraphSolve {
     /// Every other variant means nothing was computed and nothing was billed.
     pub async fn flash_to_surface(&self, params: FlashToSurfaceParams) -> Result<ToolResponse> {
         self.call("flash_to_surface", &params).await
+    }
+
+    /// Forecast a field of tanks beyond its history: rates in and pressures
+    /// out, or pressures in and production out, with the gas-oil ratio and
+    /// water cut from the tank's fractional flow or its last history.
+    ///
+    /// Costs 100 credits, plus 1 per 100 ms beyond the first 10 s of compute.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::SolverDidNotConverge`](crate::Error::SolverDidNotConverge)
+    /// when the calculation ran and produced no answer, which is charged.
+    /// Every other variant means nothing was computed and nothing was billed.
+    pub async fn forecast_material_balance(
+        &self,
+        params: ForecastMaterialBalanceParams,
+    ) -> Result<ToolResponse> {
+        self.call("forecast_material_balance", &params).await
     }
 
     /// Generate a decline curve (rate + cumulative) from known parameters:
@@ -4571,6 +5209,24 @@ impl GraphSolve {
         self.call("match_forchheimer_ab", &params).await
     }
 
+    /// Match a field of tanks to measured reservoir pressures: zone and
+    /// connection properties moved between limits by an interior-point least-
+    /// squares search, with standard errors and correlations.
+    ///
+    /// Costs 100 credits, plus 1 per 100 ms beyond the first 10 s of compute.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::SolverDidNotConverge`](crate::Error::SolverDidNotConverge)
+    /// when the calculation ran and produced no answer, which is charged.
+    /// Every other variant means nothing was computed and nothing was billed.
+    pub async fn match_material_balance(
+        &self,
+        params: MatchMaterialBalanceParams,
+    ) -> Result<ToolResponse> {
+        self.call("match_material_balance", &params).await
+    }
+
     /// Unified matching dispatcher: fit productivity_index / skin /
     /// forchheimer_ab / fetkovich_ab, routed by match_target or ipr_model.
     ///
@@ -4602,8 +5258,8 @@ impl GraphSolve {
         self.call("match_productivity_index", &params).await
     }
 
-    /// Regress black-oil PVT correlations against measured lab data (bubble
-    /// point, Rs, Bo, viscosity, density).
+    /// Match a black-oil fluid to measured lab data (bubble point, Rs, Bo,
+    /// viscosity) with a multiplier and shift on each property.
     ///
     /// Costs 100 credits, plus 1 per 100 ms beyond the first 10 s of compute.
     ///
@@ -4765,8 +5421,10 @@ impl GraphSolve {
         self.call("run_gas_depletion", &params).await
     }
 
-    /// Tank material balance over one or more reservoir zones (STOIIP/GIIP,
-    /// cumulative production, pressure decline, recovery factor); no aquifer.
+    /// Tank material balance over oil, gas and gas-condensate reservoir zones
+    /// (STOIIP/GIIP, cumulative production, pressure decline, gas cap, aquifer,
+    /// connections, overpressured gas, equation-of-state condensate with an oil
+    /// leg).
     ///
     /// Costs 25 credits, plus 1 per 250 ms beyond the first 5 s of compute.
     ///
@@ -5162,5 +5820,219 @@ impl GraphSolve {
         params: ValidateSolverPayloadParams,
     ) -> Result<ToolResponse> {
         self.call("validate_solver_payload", &params).await
+    }
+
+    /// Pressure-rate deconvolution (von Schroeter) of a multi-rate history into
+    /// the well's constant-unit-rate response and its derivative, with the
+    /// initial pressure, regularisation by the discrepancy principle, per-
+    /// period misfits and regime identification of the result.
+    ///
+    /// Costs 1 credit.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::SolverDidNotConverge`](crate::Error::SolverDidNotConverge)
+    /// when the calculation ran and produced no answer, which is charged.
+    /// Every other variant means nothing was computed and nothing was billed.
+    pub async fn welltest_deconvolve(
+        &self,
+        params: WelltestDeconvolveParams,
+    ) -> Result<ToolResponse> {
+        self.call("welltest_deconvolve", &params).await
+    }
+
+    /// Shut-in, falloff, drawdown and injection detection: every candidate with
+    /// onset, features, score, class and reason codes.
+    ///
+    /// Costs 2 credits.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::SolverDidNotConverge`](crate::Error::SolverDidNotConverge)
+    /// when the calculation ran and produced no answer, which is charged.
+    /// Every other variant means nothing was computed and nothing was billed.
+    pub async fn welltest_detect(&self, params: WelltestDetectParams) -> Result<ToolResponse> {
+        self.call("welltest_detect", &params).await
+    }
+
+    /// Pressure change and Bourdet derivative of a measured buildup or drawdown
+    /// against the superposition time, with a semilog line (k, skin, p*) and
+    /// the radius of investigation.
+    ///
+    /// Costs 2 credits.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::SolverDidNotConverge`](crate::Error::SolverDidNotConverge)
+    /// when the calculation ran and produced no answer, which is charged.
+    /// Every other variant means nothing was computed and nothing was billed.
+    pub async fn welltest_diagnose(&self, params: WelltestDiagnoseParams) -> Result<ToolResponse> {
+        self.call("welltest_diagnose", &params).await
+    }
+
+    /// Bounded Levenberg–Marquardt regression of a pressure-transient model on
+    /// measured data with calibrated 95% intervals, correlations and residual
+    /// diagnostics.
+    ///
+    /// Costs 100 credits, plus 1 per 100 ms beyond the first 10 s of compute.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::SolverDidNotConverge`](crate::Error::SolverDidNotConverge)
+    /// when the calculation ran and produced no answer, which is charged.
+    /// Every other variant means nothing was computed and nothing was billed.
+    pub async fn welltest_fit(&self, params: WelltestFitParams) -> Result<ToolResponse> {
+        self.call("welltest_fit", &params).await
+    }
+
+    /// Gauge quality control: resolution, noise floor, spikes, gaps, frozen
+    /// stretches, out-of-range samples; nothing dropped.
+    ///
+    /// Costs 1 credit.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::SolverDidNotConverge`](crate::Error::SolverDidNotConverge)
+    /// when the calculation ran and produced no answer, which is charged.
+    /// Every other variant means nothing was computed and nothing was billed.
+    pub async fn welltest_qc(&self, params: WelltestQcParams) -> Result<ToolResponse> {
+        self.call("welltest_qc", &params).await
+    }
+
+    /// Rate-transient diagnostics of a production history: material-balance
+    /// time, Blasingame and NPI integrals and derivatives, Agarwal-Gardner
+    /// coordinates, flowing material balance (pore volume, in place; with a
+    /// tank description, for gas and for oil below its bubble point, with a
+    /// P10/P50/P90 range) and an Arps decline with P10/P50/P90 forecast.
+    ///
+    /// Costs 1 credit.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::SolverDidNotConverge`](crate::Error::SolverDidNotConverge)
+    /// when the calculation ran and produced no answer, which is charged.
+    /// Every other variant means nothing was computed and nothing was billed.
+    pub async fn welltest_rta_diagnose(
+        &self,
+        params: WelltestRtaDiagnoseParams,
+    ) -> Result<ToolResponse> {
+        self.call("welltest_rta_diagnose", &params).await
+    }
+
+    /// Match the reservoir model to the whole production history (variable
+    /// rate, variable pressure) by superposition; returns the fitted parameters
+    /// with intervals and the model pressure at the fitted samples.
+    ///
+    /// Costs 1 credit.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::SolverDidNotConverge`](crate::Error::SolverDidNotConverge)
+    /// when the calculation ran and produced no answer, which is charged.
+    /// Every other variant means nothing was computed and nothing was billed.
+    pub async fn welltest_rta_fit(&self, params: WelltestRtaFitParams) -> Result<ToolResponse> {
+        self.call("welltest_rta_fit", &params).await
+    }
+
+    /// Constant-pressure production forecast from the fitted reservoir model,
+    /// honouring the pressure history by superposition, with P10/P50/P90 bands
+    /// from the fit covariance.
+    ///
+    /// Costs 1 credit.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::SolverDidNotConverge`](crate::Error::SolverDidNotConverge)
+    /// when the calculation ran and produced no answer, which is charged.
+    /// Every other variant means nothing was computed and nothing was billed.
+    pub async fn welltest_rta_forecast(
+        &self,
+        params: WelltestRtaForecastParams,
+    ) -> Result<ToolResponse> {
+        self.call("welltest_rta_forecast", &params).await
+    }
+
+    /// Forward pressure-transient model of one well for a rate history:
+    /// Laplace-domain composition of reservoir, well, boundary, skin and
+    /// storage, superposed in time.
+    ///
+    /// Costs 2 credits.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::SolverDidNotConverge`](crate::Error::SolverDidNotConverge)
+    /// when the calculation ran and produced no answer, which is charged.
+    /// Every other variant means nothing was computed and nothing was billed.
+    pub async fn welltest_simulate(&self, params: WelltestSimulateParams) -> Result<ToolResponse> {
+        self.call("welltest_simulate", &params).await
+    }
+
+    /// p* by Horner on the radial plateau, average drainage pressure (MBH
+    /// through the model, or Dietz), shut-in pressure at a reference elapsed
+    /// time.
+    ///
+    /// Costs 2 credits.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::SolverDidNotConverge`](crate::Error::SolverDidNotConverge)
+    /// when the calculation ran and produced no answer, which is charged.
+    /// Every other variant means nothing was computed and nothing was billed.
+    pub async fn welltest_static_pressure(
+        &self,
+        params: WelltestStaticPressureParams,
+    ) -> Result<ToolResponse> {
+        self.call("welltest_static_pressure", &params).await
+    }
+
+    /// Record the engineer's accept-or-reject decision on a needs_review event;
+    /// returns the chained snapshot.
+    ///
+    /// Costs 1 credit.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::SolverDidNotConverge`](crate::Error::SolverDidNotConverge)
+    /// when the calculation ran and produced no answer, which is charged.
+    /// Every other variant means nothing was computed and nothing was billed.
+    pub async fn welltest_surveillance_review(
+        &self,
+        params: WelltestSurveillanceReviewParams,
+    ) -> Result<ToolResponse> {
+        self.call("welltest_surveillance_review", &params).await
+    }
+
+    /// One pass of the time-lapse well-test loop: detect, synchronise, fit
+    /// against the reference, decide, notify; returns the chained snapshot.
+    ///
+    /// Costs 100 credits, plus 1 per 100 ms beyond the first 10 s of compute.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::SolverDidNotConverge`](crate::Error::SolverDidNotConverge)
+    /// when the calculation ran and produced no answer, which is charged.
+    /// Every other variant means nothing was computed and nothing was billed.
+    pub async fn welltest_surveillance_step(
+        &self,
+        params: WelltestSurveillanceStepParams,
+    ) -> Result<ToolResponse> {
+        self.call("welltest_surveillance_step", &params).await
+    }
+
+    /// Step rate history aligned to an event: zero from t0, full detail before
+    /// it, earlier history merged with volume conserved.
+    ///
+    /// Costs 1 credit.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::SolverDidNotConverge`](crate::Error::SolverDidNotConverge)
+    /// when the calculation ran and produced no answer, which is charged.
+    /// Every other variant means nothing was computed and nothing was billed.
+    pub async fn welltest_sync_rates(
+        &self,
+        params: WelltestSyncRatesParams,
+    ) -> Result<ToolResponse> {
+        self.call("welltest_sync_rates", &params).await
     }
 }
