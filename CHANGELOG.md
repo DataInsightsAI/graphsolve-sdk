@@ -20,6 +20,10 @@ Each release lists its changes under these headings:
 
 ## Unreleased
 
+## 1.0.78 — 2026-12-05
+
+Built from engine 1.0.78. No tools added or removed.
+
 ## 1.0.76 — 2026-12-05
 
 This is the first release of the clients since 1.0.65, so it carries the
