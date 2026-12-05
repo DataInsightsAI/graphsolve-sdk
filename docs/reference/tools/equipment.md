@@ -422,6 +422,167 @@ Single-stage centrifugal compressor: outlet P/T and power from inlet P/T, pressu
     println!("{:?}", response.result);
     ```
 
+## `calculate_esp_drive`
+
+One drive (ESP motor or surface electric motor with its VSD, transformer, cable and cooling) at a shaft demand: load, current, voltages, losses, surface power, housing and winding temperatures.
+
+**Price:** Costs 1 credit, plus 1 per 250 ms beyond the first 0.25 s of compute.
+
+**In each client:** [Python](../python.md#graphsolve.GraphSolve.calculate_esp_drive) · [TypeScript](../typescript/api/classes/GraphSolve.md#calculate_esp_drive) · [Rust](https://docs.rs/graphsolve/latest/graphsolve/struct.GraphSolve.html#method.calculate_esp_drive)
+
+### Parameters
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `coolant` | object | no | The liquid past the motor. Omitted: no cooling velocity or housing temperature. |
+| `drive` | object | yes | The drive, as a network drive node's `drive_data` without `driven`. `setting` and `motor.rated_speed` are required here. |
+| `frequency` | number | no | Drive frequency in Hz, replacing the drive's own setting. |
+| `intake_temperature` | number | no | Temperature of the stream at the motor in K (default 350), for the cable resistance and the cooling. |
+| `shaft_power` | number | yes | Shaft power the driven machine demands, in W. |
+
+### Example: ESP motor at 55 Hz on a 250 kW shaft demand
+
+=== "Python"
+
+    ```python
+    from graphsolve import GraphSolve
+
+    gs = GraphSolve()
+    response = gs.calculate_esp_drive(
+        coolant={
+            "conductivity": 0.14,
+            "density": 900.0,
+            "heat_capacity": 2200.0,
+            "liquid_rate": 0.02,
+            "viscosity": 0.002
+        },
+        drive={
+            "cable": {
+                "length": 2200.0,
+                "resistance": 0.5
+            },
+            "cooling": {
+                "casing_inner_diameter": 0.1594
+            },
+            "motor": {
+                "length": 6.0,
+                "outer_diameter": 0.1429,
+                "rated_current": 95.0,
+                "rated_power": 375000.0,
+                "rated_speed": 3500.0,
+                "rated_voltage": 3000.0,
+                "rated_winding_rise": 60.0
+            },
+            "seal_power": 3000.0,
+            "setting": {
+                "frequency": 55.0
+            },
+            "vsd": {
+                "max_frequency": 70.0,
+                "min_frequency": 30.0
+            }
+        },
+        intake_temperature=355.0,
+        shaft_power=250000.0,
+    )
+    print(response["result"])
+    ```
+
+=== "TypeScript"
+
+    ```ts
+    import { GraphSolve } from "@graphsolve/sdk";
+
+    const gs = new GraphSolve();
+    const response = await gs.calculate_esp_drive({
+        "coolant": {
+            "conductivity": 0.14,
+            "density": 900.0,
+            "heat_capacity": 2200.0,
+            "liquid_rate": 0.02,
+            "viscosity": 0.002
+        },
+        "drive": {
+            "cable": {
+                "length": 2200.0,
+                "resistance": 0.5
+            },
+            "cooling": {
+                "casing_inner_diameter": 0.1594
+            },
+            "motor": {
+                "length": 6.0,
+                "outer_diameter": 0.1429,
+                "rated_current": 95.0,
+                "rated_power": 375000.0,
+                "rated_speed": 3500.0,
+                "rated_voltage": 3000.0,
+                "rated_winding_rise": 60.0
+            },
+            "seal_power": 3000.0,
+            "setting": {
+                "frequency": 55.0
+            },
+            "vsd": {
+                "max_frequency": 70.0,
+                "min_frequency": 30.0
+            }
+        },
+        "intake_temperature": 355.0,
+        "shaft_power": 250000.0
+    });
+    console.log(response.result);
+    ```
+
+=== "Rust"
+
+    ```rust
+    use graphsolve::GraphSolve;
+    use serde_json::json;
+
+    let gs = GraphSolve::new()?;
+    let response = gs
+        .call("calculate_esp_drive", &json!({
+            "coolant": {
+                "conductivity": 0.14,
+                "density": 900.0,
+                "heat_capacity": 2200.0,
+                "liquid_rate": 0.02,
+                "viscosity": 0.002
+            },
+            "drive": {
+                "cable": {
+                    "length": 2200.0,
+                    "resistance": 0.5
+                },
+                "cooling": {
+                    "casing_inner_diameter": 0.1594
+                },
+                "motor": {
+                    "length": 6.0,
+                    "outer_diameter": 0.1429,
+                    "rated_current": 95.0,
+                    "rated_power": 375000.0,
+                    "rated_speed": 3500.0,
+                    "rated_voltage": 3000.0,
+                    "rated_winding_rise": 60.0
+                },
+                "seal_power": 3000.0,
+                "setting": {
+                    "frequency": 55.0
+                },
+                "vsd": {
+                    "max_frequency": 70.0,
+                    "min_frequency": 30.0
+                }
+            },
+            "intake_temperature": 355.0,
+            "shaft_power": 250000.0
+        }))
+        .await?;
+    println!("{:?}", response.result);
+    ```
+
 ## `calculate_multistage_compressor`
 
 Multi-stage centrifugal train with optional inter-stage cooling; per-stage pressure ratios and overall discharge P/T, cooler duty and shaft power.
@@ -547,7 +708,7 @@ Multi-stage centrifugal train with optional inter-stage cooling; per-stage press
 
 ## `calculate_pump`
 
-Centrifugal pump or ESP at one suction state on the network pump model: discharge P/T, head, power, NPSH, per-section operating range and the ESP drive train.
+Centrifugal pump or ESP at one suction state on the network pump model: discharge P/T, head, power, NPSH, per-section operating range and the drive turning it.
 
 **Price:** Costs 1 credit, plus 1 per 250 ms beyond the first 0.25 s of compute.
 
@@ -557,8 +718,9 @@ Centrifugal pump or ESP at one suction state on the network pump model: discharg
 
 | Name | Type | Required | Description |
 |---|---|---|---|
-| `centrifugal` | object | no | Multistage centrifugal pump on stage curves, with an optional ESP drive train. Replaces `head_curve`. |
+| `centrifugal` | object | no | Multistage centrifugal pump on stage curves. Replaces `head_curve`. |
 | `composition` | object | no | Compositional stream in place of `fluid`: components, mole fractions and a cubic equation of state, with `mass_rate` (kg/s). Each march step flashes the stream at its own pressure and temperature. |
+| `drive` | object | no | The drive turning a `centrifugal` pump, as a network drive node's `drive_data` without `driven`: motor, variable-speed drive, transformer, cable and cooling. Its `setting` defaults to the block's `speed`, its motor's `rated_speed` to the first section's `reference_speed`. With it the result carries the drive's frequency, load, current, voltages, losses and surface power. |
 | `efficiency` | number | no | Hydraulic efficiency (0-1) of a head-curve pump, and of any section without a stage-curve efficiency. Needed only then. |
 | `fluid` | object | no | The pumped stream: standard-condition rates and black-oil PVT. It is evaluated at the inlet of every march step, so free gas compresses and redissolves along the pump. Give this or `composition`. |
 | `head_curve` | array of array of number | no | Single head curve as [flow m3/s in situ, head m] pairs, flow strictly increasing. Needed unless `centrifugal` is given, which replaces it. |
@@ -568,6 +730,7 @@ Centrifugal pump or ESP at one suction state on the network pump model: discharg
 | `minor_loss_coefficient` | number | no | Minor loss coefficient on the nozzle velocity head (default: 0). Applied only with `nozzle_diameter`. |
 | `nozzle_diameter` | number | no | Pump nozzle bore in m, the reference area for `minor_loss_coefficient`. |
 | `npsh_required` | number | no | Net positive suction head required in m, at the first section's reference speed; it scales with speed squared (default: 0, no check). |
+| `pressure_rise` | number | no | Fixed pressure rise in MPa, in place of curves: the pump delivers it whatever the flow, the scalar `efficiency` (0.6 when omitted) gives the shaft power and heat, and a `centrifugal` block and `drive` beside it give `implied_speed_rpm` and the motor figures. |
 
 ### Example: ESP on a gassy oil
 
@@ -579,20 +742,7 @@ Centrifugal pump or ESP at one suction state on the network pump model: discharg
     gs = GraphSolve()
     response = gs.calculate_pump(
         centrifugal={
-            "esp": {
-                "cable": {
-                    "length": 1500.0,
-                    "resistance": 0.5
-                },
-                "casing_inner_diameter": 0.1594,
-                "max_intake_gas_fraction": 0.15,
-                "motor": {
-                    "outer_diameter": 0.1143,
-                    "rated_current": 35.0,
-                    "rated_power": 90000.0,
-                    "rated_voltage": 2000.0
-                }
-            },
+            "max_intake_gas_fraction": 0.15,
             "sections": [
                 {
                     "max_flow": 0.0065,
@@ -608,6 +758,21 @@ Centrifugal pump or ESP at one suction state on the network pump model: discharg
             ],
             "speed": 3300.0,
             "stages_per_step": 20
+        },
+        drive={
+            "cable": {
+                "length": 1500.0,
+                "resistance": 0.5
+            },
+            "cooling": {
+                "casing_inner_diameter": 0.1594
+            },
+            "motor": {
+                "outer_diameter": 0.1143,
+                "rated_current": 35.0,
+                "rated_power": 90000.0,
+                "rated_voltage": 2000.0
+            }
         },
         fluid={
             "gas_mw": 19.0,
@@ -631,20 +796,7 @@ Centrifugal pump or ESP at one suction state on the network pump model: discharg
     const gs = new GraphSolve();
     const response = await gs.calculate_pump({
         "centrifugal": {
-            "esp": {
-                "cable": {
-                    "length": 1500.0,
-                    "resistance": 0.5
-                },
-                "casing_inner_diameter": 0.1594,
-                "max_intake_gas_fraction": 0.15,
-                "motor": {
-                    "outer_diameter": 0.1143,
-                    "rated_current": 35.0,
-                    "rated_power": 90000.0,
-                    "rated_voltage": 2000.0
-                }
-            },
+            "max_intake_gas_fraction": 0.15,
             "sections": [
                 {
                     "max_flow": 0.0065,
@@ -660,6 +812,21 @@ Centrifugal pump or ESP at one suction state on the network pump model: discharg
             ],
             "speed": 3300.0,
             "stages_per_step": 20
+        },
+        "drive": {
+            "cable": {
+                "length": 1500.0,
+                "resistance": 0.5
+            },
+            "cooling": {
+                "casing_inner_diameter": 0.1594
+            },
+            "motor": {
+                "outer_diameter": 0.1143,
+                "rated_current": 35.0,
+                "rated_power": 90000.0,
+                "rated_voltage": 2000.0
+            }
         },
         "fluid": {
             "gas_mw": 19.0,
@@ -685,20 +852,7 @@ Centrifugal pump or ESP at one suction state on the network pump model: discharg
     let response = gs
         .call("calculate_pump", &json!({
             "centrifugal": {
-                "esp": {
-                    "cable": {
-                        "length": 1500.0,
-                        "resistance": 0.5
-                    },
-                    "casing_inner_diameter": 0.1594,
-                    "max_intake_gas_fraction": 0.15,
-                    "motor": {
-                        "outer_diameter": 0.1143,
-                        "rated_current": 35.0,
-                        "rated_power": 90000.0,
-                        "rated_voltage": 2000.0
-                    }
-                },
+                "max_intake_gas_fraction": 0.15,
                 "sections": [
                     {
                         "max_flow": 0.0065,
@@ -714,6 +868,21 @@ Centrifugal pump or ESP at one suction state on the network pump model: discharg
                 ],
                 "speed": 3300.0,
                 "stages_per_step": 20
+            },
+            "drive": {
+                "cable": {
+                    "length": 1500.0,
+                    "resistance": 0.5
+                },
+                "cooling": {
+                    "casing_inner_diameter": 0.1594
+                },
+                "motor": {
+                    "outer_diameter": 0.1143,
+                    "rated_current": 35.0,
+                    "rated_power": 90000.0,
+                    "rated_voltage": 2000.0
+                }
             },
             "fluid": {
                 "gas_mw": 19.0,

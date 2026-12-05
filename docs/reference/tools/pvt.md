@@ -151,6 +151,85 @@ Critical properties (Tc, Pc, Vc), acentric factor and Watson K of a pseudo-compo
     println!("{:?}", response.result);
     ```
 
+## `convert_to_black_oil`
+
+Turn an EOS composition into a black-oil fluid: an oil matched to its separator test and differential liberation, or a gas with its condensate-gas ratio.
+
+**Price:** Costs 5 credits, plus 1 per 500 ms beyond the first 2 s of compute.
+
+**In each client:** [Python](../python.md#graphsolve.GraphSolve.convert_to_black_oil) · [TypeScript](../typescript/api/classes/GraphSolve.md#convert_to_black_oil) · [Rust](https://docs.rs/graphsolve/latest/graphsolve/struct.GraphSolve.html#method.convert_to_black_oil)
+
+### Parameters
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `experiment_json` | object or array of object or string | yes | Conversion configuration as a JSON object (or string): `{ "composition": ..., "input": ... }`. The composition is as for the PVT experiment tools. `input`: `temperature_k` (reservoir, K) and `overall_composition` (mole fractions) are required. Optional: `reservoir_pressure_mpa` (MPa; the top of the liberation when above the bubble point), `separator_stages` (each `temperature_k`, `pressure_mpa`; default the composition's stages) and `match_options` (`match_pvt` config fields: the correlation names, `oil_compressibility_treatment`, `watson_characterisation_factor`). `gas_specific_gravity`, `stock_tank_oil_api` and `gas_to_oil_ratio_scf_stb` come from the separator test and are refused in `match_options`, as is an unknown field. |
+
+### Example: oil at 360 K
+
+=== "Python"
+
+    ```python
+    from graphsolve import GraphSolve
+
+    gs = GraphSolve()
+    response = gs.convert_to_black_oil(
+        experiment_json={
+            "composition": {
+                "component_names": ["methane", "propane", "n-hexane", "n-decane"]
+            },
+            "input": {
+                "overall_composition": [0.45, 0.1, 0.15, 0.3],
+                "temperature_k": 360.0
+            }
+        },
+    )
+    print(response["result"])
+    ```
+
+=== "TypeScript"
+
+    ```ts
+    import { GraphSolve } from "@graphsolve/sdk";
+
+    const gs = new GraphSolve();
+    const response = await gs.convert_to_black_oil({
+        "experiment_json": {
+            "composition": {
+                "component_names": ["methane", "propane", "n-hexane", "n-decane"]
+            },
+            "input": {
+                "overall_composition": [0.45, 0.1, 0.15, 0.3],
+                "temperature_k": 360.0
+            }
+        }
+    });
+    console.log(response.result);
+    ```
+
+=== "Rust"
+
+    ```rust
+    use graphsolve::GraphSolve;
+    use serde_json::json;
+
+    let gs = GraphSolve::new()?;
+    let response = gs
+        .call("convert_to_black_oil", &json!({
+            "experiment_json": {
+                "composition": {
+                    "component_names": ["methane", "propane", "n-hexane", "n-decane"]
+                },
+                "input": {
+                    "overall_composition": [0.45, 0.1, 0.15, 0.3],
+                    "temperature_k": 360.0
+                }
+            }
+        }))
+        .await?;
+    println!("{:?}", response.result);
+    ```
+
 ## `import_prp_fluid`
 
 Import a PVTsim .prp fluid file (text) as a composition for the PVT, process-graph and MPFM tools.
@@ -208,7 +287,7 @@ Import a PVTsim .prp fluid file (text) as a composition for the PVT, process-gra
 
 ## `match_pvt`
 
-Regress black-oil PVT correlations against measured lab data (bubble point, Rs, Bo, viscosity, density).
+Match a black-oil fluid to measured lab data (bubble point, Rs, Bo, viscosity) with a multiplier and shift on each property.
 
 **Price:** Costs 100 credits, plus 1 per 100 ms beyond the first 10 s of compute.
 
@@ -218,7 +297,7 @@ Regress black-oil PVT correlations against measured lab data (bubble point, Rs, 
 
 | Name | Type | Required | Description |
 |---|---|---|---|
-| `match_json` | object or array of object or string | yes | PVT-match configuration as a JSON object (or string): `{ "config": ..., "lab": ... }`. `config` is the starting fluid, in FIELD UNITS: `gas_specific_gravity` (air = 1), `stock_tank_oil_api` (degrees API) and `gas_to_oil_ratio_scf_stb` (scf/STB, not Sm3/Sm3), all required; the search ranges `sg_range_fraction` (default 0.10), `api_range_absolute` (degrees API, default 3.0) and `gor_range_fraction` (default 0.05), `max_iterations` (default 200) and `tolerance` (default 1e-8) are optional. `lab` is SI: `measured_pb_mpa` (MPa), `temperature_k` (K) and `pressures_mpa` (MPa) are required; `measured_rs` (Sm3/Sm3), `measured_bo`, `measured_viscosity` (Pa.s) and `measured_density` (kg/m3) are optional, one value per pressure. |
+| `match_json` | object or array of object or string | yes | PVT-match configuration as a JSON object (or string): `{ "config": ..., "lab": ... }`. `config` is the fluid, in FIELD UNITS: `gas_specific_gravity` (air = 1), `stock_tank_oil_api` (degrees API) and `gas_to_oil_ratio_scf_stb` (scf/STB, not Sm3/Sm3), all required. Optional in `config`: the correlations to match, by the names of a black-oil fluid (`saturation_pressure_correlation`, `solution_gas_ratio_correlation`, `formation_volume_factor_correlation`, `oil_compressibility_correlation`, `oil_viscosity_correlation`, `dead_oil_viscosity_correlation`, `saturated_oil_viscosity_correlation`, `undersaturated_oil_viscosity_correlation`), `watson_characterisation_factor` and `oil_compressibility_treatment` (`select`, the default, or `match`). `lab` is SI: `measured_pb_mpa` (MPa), `temperature_k` (K) and `pressures_mpa` (MPa) are required; `measured_rs` (Sm3/Sm3), `measured_bo`, `measured_viscosity` (Pa.s) and `measured_density` (kg/m3) are optional, one value per pressure. Also optional in `lab`: `pb_at_temperatures`, a list of `{ "temperature_k", "pb_mpa" }` bubble points at other temperatures. They choose the bubble-point correlation by its temperature dependence; the multiplier is still set by `measured_pb_mpa` at `temperature_k`. |
 
 ### Example: bubble point match
 

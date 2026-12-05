@@ -69,6 +69,382 @@ Gas dew-point pressure from temperature, gas gravity, oil API and condensate-gas
     println!("{:?}", response.result);
     ```
 
+## `calculate_hydrocyclone`
+
+Deoiling hydrocyclone: calibrated inlet and outlet losses with a corrected grade curve or a reduced migration model, closed by the exact carrier-water split; recoveries, outlet oil-in-water, cut sizes and port pressures.
+
+**Price:** Costs 1 credit, plus 1 per 250 ms beyond the first 0.25 s of compute.
+
+**In each client:** [Python](../python.md#graphsolve.GraphSolve.calculate_hydrocyclone) · [TypeScript](../typescript/api/classes/GraphSolve.md#calculate_hydrocyclone) · [Rust](https://docs.rs/graphsolve/latest/graphsolve/struct.GraphSolve.html#method.calculate_hydrocyclone)
+
+### Parameters
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `boundary` | object | yes | What is prescribed: kind `rating`, `pressure_driven` or `flow_with_outlet_pressures` |
+| `calibration_id` | string | yes | Identifier of the calibration record the coefficients come from |
+| `feed` | object | yes | Dispersed species with their size distributions, on a `mass_fractions` or `volume_fractions` basis; the carrier water is the remainder |
+| `geometry` | object | yes | Reference liner geometry; `liner_count` identical liners share the feed |
+| `geometry_id` | string | yes | Identifier of the liner geometry the coefficients were fitted to |
+| `hydraulics` | object | yes | Calibrated loss coefficients k_c (inlet), k_o (overflow), k_u (underflow) |
+| `mode` | object | yes | Separation model: kind `correlation` (corrected grade curve with a `fixed` or `stokes_scaled` cut) or `mechanistic` (prescribed swirl, terminal slip and plug-flow transit through the body segments) |
+| `numerics` | object | no | Tolerances and iteration limits; defaults when absent |
+| `properties` | object | yes | Fluid properties at the operating state |
+| `validity_envelope` | object | no | Calibrated operating ranges. Absent, the result is marked unvalidated |
+
+### Example: one liner from its port pressures, with an envelope
+
+=== "Python"
+
+    ```python
+    from graphsolve import GraphSolve
+
+    gs = GraphSolve()
+    response = gs.calculate_hydrocyclone(
+        boundary={
+            "feed_pressure": 1.0,
+            "kind": "pressure_driven",
+            "overflow_pressure": 0.6,
+            "underflow_pressure": 0.85
+        },
+        calibration_id="prototype",
+        feed={
+            "basis": "volume_fractions",
+            "species": [
+                {
+                    "fraction": 0.00059,
+                    "kind": "oil",
+                    "name": "oil",
+                    "size_classes": [
+                        {
+                            "diameter": 5e-06,
+                            "fraction": 0.1
+                        },
+                        {
+                            "diameter": 1e-05,
+                            "fraction": 0.25
+                        },
+                        {
+                            "diameter": 2e-05,
+                            "fraction": 0.35
+                        },
+                        {
+                            "diameter": 4e-05,
+                            "fraction": 0.2
+                        },
+                        {
+                            "diameter": 8e-05,
+                            "fraction": 0.1
+                        }
+                    ]
+                }
+            ]
+        },
+        geometry={
+            "inlet_area": 0.000192,
+            "inlet_hydraulic_diameter": 0.0096,
+            "liner_count": 1,
+            "overflow_area": 7.07e-06,
+            "segments": [
+                {
+                    "inlet_radius": 0.0175,
+                    "length": 0.06,
+                    "outlet_radius": 0.0175
+                },
+                {
+                    "inlet_radius": 0.0175,
+                    "length": 0.3,
+                    "outlet_radius": 0.0075
+                },
+                {
+                    "inlet_radius": 0.0075,
+                    "length": 0.8,
+                    "outlet_radius": 0.0075
+                }
+            ],
+            "underflow_area": 0.000491
+        },
+        geometry_id="pw-deoiler-liner",
+        hydraulics={
+            "k_c": 1.5,
+            "k_o": 6.0,
+            "k_u": 3.0
+        },
+        mode={
+            "cut": {
+                "d50c_ref": 1.5e-05,
+                "density_contrast_ref": -193.2,
+                "inlet_velocity_ref": 12.0,
+                "kind": "stokes_scaled",
+                "water_viscosity_ref": 0.0005
+            },
+            "kind": "correlation",
+            "sharpness": 1.5
+        },
+        properties={
+            "oil": {
+                "density": 846.8,
+                "interfacial_tension": 0.025,
+                "viscosity": 0.003
+            },
+            "pressure": 1.0,
+            "temperature": 330.0,
+            "water_density": 1040.0,
+            "water_viscosity": 0.0005
+        },
+        validity_envelope={
+            "dispersed_volume_fraction": {
+                "max": 0.005,
+                "min": 0
+            },
+            "inlet_reynolds": {
+                "max": 500000,
+                "min": 5000
+            },
+            "split": {
+                "max": 0.06,
+                "min": 0.01
+            }
+        },
+    )
+    print(response["result"])
+    ```
+
+=== "TypeScript"
+
+    ```ts
+    import { GraphSolve } from "@graphsolve/sdk";
+
+    const gs = new GraphSolve();
+    const response = await gs.calculate_hydrocyclone({
+        "boundary": {
+            "feed_pressure": 1.0,
+            "kind": "pressure_driven",
+            "overflow_pressure": 0.6,
+            "underflow_pressure": 0.85
+        },
+        "calibration_id": "prototype",
+        "feed": {
+            "basis": "volume_fractions",
+            "species": [
+                {
+                    "fraction": 0.00059,
+                    "kind": "oil",
+                    "name": "oil",
+                    "size_classes": [
+                        {
+                            "diameter": 5e-06,
+                            "fraction": 0.1
+                        },
+                        {
+                            "diameter": 1e-05,
+                            "fraction": 0.25
+                        },
+                        {
+                            "diameter": 2e-05,
+                            "fraction": 0.35
+                        },
+                        {
+                            "diameter": 4e-05,
+                            "fraction": 0.2
+                        },
+                        {
+                            "diameter": 8e-05,
+                            "fraction": 0.1
+                        }
+                    ]
+                }
+            ]
+        },
+        "geometry": {
+            "inlet_area": 0.000192,
+            "inlet_hydraulic_diameter": 0.0096,
+            "liner_count": 1,
+            "overflow_area": 7.07e-06,
+            "segments": [
+                {
+                    "inlet_radius": 0.0175,
+                    "length": 0.06,
+                    "outlet_radius": 0.0175
+                },
+                {
+                    "inlet_radius": 0.0175,
+                    "length": 0.3,
+                    "outlet_radius": 0.0075
+                },
+                {
+                    "inlet_radius": 0.0075,
+                    "length": 0.8,
+                    "outlet_radius": 0.0075
+                }
+            ],
+            "underflow_area": 0.000491
+        },
+        "geometry_id": "pw-deoiler-liner",
+        "hydraulics": {
+            "k_c": 1.5,
+            "k_o": 6.0,
+            "k_u": 3.0
+        },
+        "mode": {
+            "cut": {
+                "d50c_ref": 1.5e-05,
+                "density_contrast_ref": -193.2,
+                "inlet_velocity_ref": 12.0,
+                "kind": "stokes_scaled",
+                "water_viscosity_ref": 0.0005
+            },
+            "kind": "correlation",
+            "sharpness": 1.5
+        },
+        "properties": {
+            "oil": {
+                "density": 846.8,
+                "interfacial_tension": 0.025,
+                "viscosity": 0.003
+            },
+            "pressure": 1.0,
+            "temperature": 330.0,
+            "water_density": 1040.0,
+            "water_viscosity": 0.0005
+        },
+        "validity_envelope": {
+            "dispersed_volume_fraction": {
+                "max": 0.005,
+                "min": 0
+            },
+            "inlet_reynolds": {
+                "max": 500000,
+                "min": 5000
+            },
+            "split": {
+                "max": 0.06,
+                "min": 0.01
+            }
+        }
+    });
+    console.log(response.result);
+    ```
+
+=== "Rust"
+
+    ```rust
+    use graphsolve::GraphSolve;
+    use serde_json::json;
+
+    let gs = GraphSolve::new()?;
+    let response = gs
+        .call("calculate_hydrocyclone", &json!({
+            "boundary": {
+                "feed_pressure": 1.0,
+                "kind": "pressure_driven",
+                "overflow_pressure": 0.6,
+                "underflow_pressure": 0.85
+            },
+            "calibration_id": "prototype",
+            "feed": {
+                "basis": "volume_fractions",
+                "species": [
+                    {
+                        "fraction": 0.00059,
+                        "kind": "oil",
+                        "name": "oil",
+                        "size_classes": [
+                            {
+                                "diameter": 5e-06,
+                                "fraction": 0.1
+                            },
+                            {
+                                "diameter": 1e-05,
+                                "fraction": 0.25
+                            },
+                            {
+                                "diameter": 2e-05,
+                                "fraction": 0.35
+                            },
+                            {
+                                "diameter": 4e-05,
+                                "fraction": 0.2
+                            },
+                            {
+                                "diameter": 8e-05,
+                                "fraction": 0.1
+                            }
+                        ]
+                    }
+                ]
+            },
+            "geometry": {
+                "inlet_area": 0.000192,
+                "inlet_hydraulic_diameter": 0.0096,
+                "liner_count": 1,
+                "overflow_area": 7.07e-06,
+                "segments": [
+                    {
+                        "inlet_radius": 0.0175,
+                        "length": 0.06,
+                        "outlet_radius": 0.0175
+                    },
+                    {
+                        "inlet_radius": 0.0175,
+                        "length": 0.3,
+                        "outlet_radius": 0.0075
+                    },
+                    {
+                        "inlet_radius": 0.0075,
+                        "length": 0.8,
+                        "outlet_radius": 0.0075
+                    }
+                ],
+                "underflow_area": 0.000491
+            },
+            "geometry_id": "pw-deoiler-liner",
+            "hydraulics": {
+                "k_c": 1.5,
+                "k_o": 6.0,
+                "k_u": 3.0
+            },
+            "mode": {
+                "cut": {
+                    "d50c_ref": 1.5e-05,
+                    "density_contrast_ref": -193.2,
+                    "inlet_velocity_ref": 12.0,
+                    "kind": "stokes_scaled",
+                    "water_viscosity_ref": 0.0005
+                },
+                "kind": "correlation",
+                "sharpness": 1.5
+            },
+            "properties": {
+                "oil": {
+                    "density": 846.8,
+                    "interfacial_tension": 0.025,
+                    "viscosity": 0.003
+                },
+                "pressure": 1.0,
+                "temperature": 330.0,
+                "water_density": 1040.0,
+                "water_viscosity": 0.0005
+            },
+            "validity_envelope": {
+                "dispersed_volume_fraction": {
+                    "max": 0.005,
+                    "min": 0
+                },
+                "inlet_reynolds": {
+                    "max": 500000,
+                    "min": 5000
+                },
+                "split": {
+                    "max": 0.06,
+                    "min": 0.01
+                }
+            }
+        }))
+        .await?;
+    println!("{:?}", response.result);
+    ```
+
 ## `calculate_water_properties`
 
 Brine properties (density, viscosity, compressibility, heat capacity, enthalpy) with a salinity correction.

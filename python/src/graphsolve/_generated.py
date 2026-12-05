@@ -4,8 +4,8 @@ GENERATED FROM spec/graphsolve-v1.json — DO NOT EDIT BY HAND.
 Run `python emit/emit_python.py` after a spec change; CI fails if this
 file and the spec disagree.
 
-Engine API version: 1.0.65
-Tools: 103
+Engine API version: 1.0.76
+Tools: 121
 """
 
 from __future__ import annotations
@@ -165,8 +165,9 @@ class GeneratedMethods:
         *,
         analysis_json: dict[str, Any] | list[Any] | str,
     ) -> dict[str, Any]:
-        """Straight-line material-balance diagnostics: gas p/Z → OGIP, or Havlena-
-        Odeh F-vs-Et → STOIIP/GIIP, with R² and drive-support intercept.
+        """Straight-line material-balance tables and fits: from a field's measured
+        pressures (Havlena-Odeh, Campbell, gas cap, water drive, p/Z, corrected
+        p/Z, Roach, Cole), or one line over supplied columns.
 
         Costs 2 credits.
         """
@@ -440,6 +441,32 @@ class GeneratedMethods:
             ),
         )
 
+    def calculate_esp_drive(
+        self,
+        *,
+        drive: dict[str, Any],
+        shaft_power: float,
+        coolant: dict[str, Any] | None = None,
+        frequency: float | None = None,
+        intake_temperature: float | None = None,
+    ) -> dict[str, Any]:
+        """One drive (ESP motor or surface electric motor with its VSD, transformer,
+        cable and cooling) at a shaft demand: load, current, voltages, losses,
+        surface power, housing and winding temperatures.
+
+        Costs 1 credit, plus 1 per 250 ms beyond the first 0.25 s of compute.
+        """
+        return self.call(
+            "calculate_esp_drive",
+            _present(
+                drive=drive,
+                shaft_power=shaft_power,
+                coolant=coolant,
+                frequency=frequency,
+                intake_temperature=intake_temperature,
+            ),
+        )
+
     def calculate_fluid_properties(
         self,
         *,
@@ -545,6 +572,43 @@ class GeneratedMethods:
                 pressure=pressure,
                 co2_mole_fraction=co2_mole_fraction,
                 h2s_mole_fraction=h2s_mole_fraction,
+            ),
+        )
+
+    def calculate_hydrocyclone(
+        self,
+        *,
+        boundary: dict[str, Any],
+        calibration_id: str,
+        feed: dict[str, Any],
+        geometry: dict[str, Any],
+        geometry_id: str,
+        hydraulics: dict[str, Any],
+        mode: dict[str, Any],
+        properties: dict[str, Any],
+        numerics: dict[str, Any] | None = None,
+        validity_envelope: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Deoiling hydrocyclone: calibrated inlet and outlet losses with a corrected
+        grade curve or a reduced migration model, closed by the exact carrier-
+        water split; recoveries, outlet oil-in-water, cut sizes and port
+        pressures.
+
+        Costs 1 credit, plus 1 per 250 ms beyond the first 0.25 s of compute.
+        """
+        return self.call(
+            "calculate_hydrocyclone",
+            _present(
+                boundary=boundary,
+                calibration_id=calibration_id,
+                feed=feed,
+                geometry=geometry,
+                geometry_id=geometry_id,
+                hydraulics=hydraulics,
+                mode=mode,
+                properties=properties,
+                numerics=numerics,
+                validity_envelope=validity_envelope,
             ),
         )
 
@@ -822,6 +886,7 @@ class GeneratedMethods:
         inlet_temperature: float,
         centrifugal: dict[str, Any] | None = None,
         composition: dict[str, Any] | None = None,
+        drive: dict[str, Any] | None = None,
         efficiency: float | None = None,
         fluid: dict[str, Any] | None = None,
         head_curve: list[list[float]] | None = None,
@@ -829,10 +894,11 @@ class GeneratedMethods:
         minor_loss_coefficient: float | None = None,
         nozzle_diameter: float | None = None,
         npsh_required: float | None = None,
+        pressure_rise: float | None = None,
     ) -> dict[str, Any]:
         """Centrifugal pump or ESP at one suction state on the network pump model:
-        discharge P/T, head, power, NPSH, per-section operating range and the ESP
-        drive train.
+        discharge P/T, head, power, NPSH, per-section operating range and the
+        drive turning it.
 
         Costs 1 credit, plus 1 per 250 ms beyond the first 0.25 s of compute.
         """
@@ -843,6 +909,7 @@ class GeneratedMethods:
                 inlet_temperature=inlet_temperature,
                 centrifugal=centrifugal,
                 composition=composition,
+                drive=drive,
                 efficiency=efficiency,
                 fluid=fluid,
                 head_curve=head_curve,
@@ -850,6 +917,7 @@ class GeneratedMethods:
                 minor_loss_coefficient=minor_loss_coefficient,
                 nozzle_diameter=nozzle_diameter,
                 npsh_required=npsh_required,
+                pressure_rise=pressure_rise,
             ),
         )
 
@@ -1373,6 +1441,24 @@ class GeneratedMethods:
             ),
         )
 
+    def convert_to_black_oil(
+        self,
+        *,
+        experiment_json: dict[str, Any] | list[Any] | str,
+    ) -> dict[str, Any]:
+        """Turn an EOS composition into a black-oil fluid: an oil matched to its
+        separator test and differential liberation, or a gas with its condensate-
+        gas ratio.
+
+        Costs 5 credits, plus 1 per 500 ms beyond the first 2 s of compute.
+        """
+        return self.call(
+            "convert_to_black_oil",
+            _present(
+                experiment_json=experiment_json,
+            ),
+        )
+
     def convert_units(
         self,
         *,
@@ -1478,6 +1564,24 @@ class GeneratedMethods:
                 eos_model=eos_model,
                 separator_pressures_mpa=separator_pressures_mpa,
                 separator_temperatures_k=separator_temperatures_k,
+            ),
+        )
+
+    def forecast_material_balance(
+        self,
+        *,
+        reservoir_json: dict[str, Any] | list[Any] | str,
+    ) -> dict[str, Any]:
+        """Forecast a field of tanks beyond its history: rates in and pressures out,
+        or pressures in and production out, with the gas-oil ratio and water cut
+        from the tank's fractional flow or its last history.
+
+        Costs 100 credits, plus 1 per 100 ms beyond the first 10 s of compute.
+        """
+        return self.call(
+            "forecast_material_balance",
+            _present(
+                reservoir_json=reservoir_json,
             ),
         )
 
@@ -1767,6 +1871,24 @@ class GeneratedMethods:
             ),
         )
 
+    def match_material_balance(
+        self,
+        *,
+        reservoir_json: dict[str, Any] | list[Any] | str,
+    ) -> dict[str, Any]:
+        """Match a field of tanks to measured reservoir pressures: zone and
+        connection properties moved between limits by an interior-point least-
+        squares search, with standard errors and correlations.
+
+        Costs 100 credits, plus 1 per 100 ms beyond the first 10 s of compute.
+        """
+        return self.call(
+            "match_material_balance",
+            _present(
+                reservoir_json=reservoir_json,
+            ),
+        )
+
     def match_parameters(
         self,
         *,
@@ -1808,8 +1930,8 @@ class GeneratedMethods:
         *,
         match_json: dict[str, Any] | list[Any] | str,
     ) -> dict[str, Any]:
-        """Regress black-oil PVT correlations against measured lab data (bubble
-        point, Rs, Bo, viscosity, density).
+        """Match a black-oil fluid to measured lab data (bubble point, Rs, Bo,
+        viscosity) with a multiplier and shift on each property.
 
         Costs 100 credits, plus 1 per 100 ms beyond the first 10 s of compute.
         """
@@ -2045,8 +2167,10 @@ class GeneratedMethods:
         *,
         reservoir_json: dict[str, Any] | list[Any] | str,
     ) -> dict[str, Any]:
-        """Tank material balance over one or more reservoir zones (STOIIP/GIIP,
-        cumulative production, pressure decline, recovery factor); no aquifer.
+        """Tank material balance over oil, gas and gas-condensate reservoir zones
+        (STOIIP/GIIP, cumulative production, pressure decline, gas cap, aquifer,
+        connections, overpressured gas, equation-of-state condensate with an oil
+        leg).
 
         Costs 25 credits, plus 1 per 250 ms beyond the first 5 s of compute.
         """
@@ -2579,5 +2703,236 @@ class GeneratedMethods:
             "validate_solver_payload",
             _present(
                 network_json=network_json,
+            ),
+        )
+
+    def welltest_deconvolve(
+        self,
+        *,
+        request_json: dict[str, Any] | list[Any] | str,
+    ) -> dict[str, Any]:
+        """Pressure-rate deconvolution (von Schroeter) of a multi-rate history into
+        the well's constant-unit-rate response and its derivative, with the
+        initial pressure, regularisation by the discrepancy principle, per-period
+        misfits and regime identification of the result.
+
+        Costs 1 credit.
+        """
+        return self.call(
+            "welltest_deconvolve",
+            _present(
+                request_json=request_json,
+            ),
+        )
+
+    def welltest_detect(
+        self,
+        *,
+        request_json: dict[str, Any] | list[Any] | str,
+    ) -> dict[str, Any]:
+        """Shut-in, falloff, drawdown and injection detection: every candidate with
+        onset, features, score, class and reason codes.
+
+        Costs 2 credits.
+        """
+        return self.call(
+            "welltest_detect",
+            _present(
+                request_json=request_json,
+            ),
+        )
+
+    def welltest_diagnose(
+        self,
+        *,
+        request_json: dict[str, Any] | list[Any] | str,
+    ) -> dict[str, Any]:
+        """Pressure change and Bourdet derivative of a measured buildup or drawdown
+        against the superposition time, with a semilog line (k, skin, p*) and the
+        radius of investigation.
+
+        Costs 2 credits.
+        """
+        return self.call(
+            "welltest_diagnose",
+            _present(
+                request_json=request_json,
+            ),
+        )
+
+    def welltest_fit(
+        self,
+        *,
+        request_json: dict[str, Any] | list[Any] | str,
+    ) -> dict[str, Any]:
+        """Bounded Levenberg–Marquardt regression of a pressure-transient model on
+        measured data with calibrated 95% intervals, correlations and residual
+        diagnostics.
+
+        Costs 100 credits, plus 1 per 100 ms beyond the first 10 s of compute.
+        """
+        return self.call(
+            "welltest_fit",
+            _present(
+                request_json=request_json,
+            ),
+        )
+
+    def welltest_qc(
+        self,
+        *,
+        request_json: dict[str, Any] | list[Any] | str,
+    ) -> dict[str, Any]:
+        """Gauge quality control: resolution, noise floor, spikes, gaps, frozen
+        stretches, out-of-range samples; nothing dropped.
+
+        Costs 1 credit.
+        """
+        return self.call(
+            "welltest_qc",
+            _present(
+                request_json=request_json,
+            ),
+        )
+
+    def welltest_rta_diagnose(
+        self,
+        *,
+        request_json: dict[str, Any] | list[Any] | str,
+    ) -> dict[str, Any]:
+        """Rate-transient diagnostics of a production history: material-balance time,
+        Blasingame and NPI integrals and derivatives, Agarwal-Gardner coordinates,
+        flowing material balance (pore volume, in place; with a tank description,
+        for gas and for oil below its bubble point, with a P10/P50/P90 range) and
+        an Arps decline with P10/P50/P90 forecast.
+
+        Costs 1 credit.
+        """
+        return self.call(
+            "welltest_rta_diagnose",
+            _present(
+                request_json=request_json,
+            ),
+        )
+
+    def welltest_rta_fit(
+        self,
+        *,
+        request_json: dict[str, Any] | list[Any] | str,
+    ) -> dict[str, Any]:
+        """Match the reservoir model to the whole production history (variable rate,
+        variable pressure) by superposition; returns the fitted parameters with
+        intervals and the model pressure at the fitted samples.
+
+        Costs 1 credit.
+        """
+        return self.call(
+            "welltest_rta_fit",
+            _present(
+                request_json=request_json,
+            ),
+        )
+
+    def welltest_rta_forecast(
+        self,
+        *,
+        request_json: dict[str, Any] | list[Any] | str,
+    ) -> dict[str, Any]:
+        """Constant-pressure production forecast from the fitted reservoir model,
+        honouring the pressure history by superposition, with P10/P50/P90 bands
+        from the fit covariance.
+
+        Costs 1 credit.
+        """
+        return self.call(
+            "welltest_rta_forecast",
+            _present(
+                request_json=request_json,
+            ),
+        )
+
+    def welltest_simulate(
+        self,
+        *,
+        request_json: dict[str, Any] | list[Any] | str,
+    ) -> dict[str, Any]:
+        """Forward pressure-transient model of one well for a rate history: Laplace-
+        domain composition of reservoir, well, boundary, skin and storage,
+        superposed in time.
+
+        Costs 2 credits.
+        """
+        return self.call(
+            "welltest_simulate",
+            _present(
+                request_json=request_json,
+            ),
+        )
+
+    def welltest_static_pressure(
+        self,
+        *,
+        request_json: dict[str, Any] | list[Any] | str,
+    ) -> dict[str, Any]:
+        """p* by Horner on the radial plateau, average drainage pressure (MBH through
+        the model, or Dietz), shut-in pressure at a reference elapsed time.
+
+        Costs 2 credits.
+        """
+        return self.call(
+            "welltest_static_pressure",
+            _present(
+                request_json=request_json,
+            ),
+        )
+
+    def welltest_surveillance_review(
+        self,
+        *,
+        request_json: dict[str, Any] | list[Any] | str,
+    ) -> dict[str, Any]:
+        """Record the engineer's accept-or-reject decision on a needs_review event;
+        returns the chained snapshot.
+
+        Costs 1 credit.
+        """
+        return self.call(
+            "welltest_surveillance_review",
+            _present(
+                request_json=request_json,
+            ),
+        )
+
+    def welltest_surveillance_step(
+        self,
+        *,
+        request_json: dict[str, Any] | list[Any] | str,
+    ) -> dict[str, Any]:
+        """One pass of the time-lapse well-test loop: detect, synchronise, fit
+        against the reference, decide, notify; returns the chained snapshot.
+
+        Costs 100 credits, plus 1 per 100 ms beyond the first 10 s of compute.
+        """
+        return self.call(
+            "welltest_surveillance_step",
+            _present(
+                request_json=request_json,
+            ),
+        )
+
+    def welltest_sync_rates(
+        self,
+        *,
+        request_json: dict[str, Any] | list[Any] | str,
+    ) -> dict[str, Any]:
+        """Step rate history aligned to an event: zero from t0, full detail before
+        it, earlier history merged with volume conserved.
+
+        Costs 1 credit.
+        """
+        return self.call(
+            "welltest_sync_rates",
+            _present(
+                request_json=request_json,
             ),
         )
