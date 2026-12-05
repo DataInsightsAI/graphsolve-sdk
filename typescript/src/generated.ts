@@ -5,7 +5,7 @@
  * Run `python emit/emit_typescript.py` after a spec change; CI fails if
  * this file and the spec disagree.
  *
- * Engine API version: 1.0.76
+ * Engine API version: 1.0.77
  * Tools: 121
  */
 
