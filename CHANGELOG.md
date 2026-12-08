@@ -20,6 +20,10 @@ Each release lists its changes under these headings:
 
 ## Unreleased
 
+## 1.0.88 — 2026-12-08
+
+Built from engine 1.0.88. No tools added or removed.
+
 ## 1.0.85 — 2026-12-07
 
 Built from engine 1.0.85. No tools added or removed.
