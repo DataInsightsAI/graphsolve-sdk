@@ -20,6 +20,12 @@ Each release lists its changes under these headings:
 
 ## Unreleased
 
+## 1.0.99 — 2026-12-15
+
+### Added
+
+- `calculate_pipeline_traverse`: March pressure and temperature along a multi-segment pipe or well, with the pressure and temperature each given at either end and optional gas injection.
+
 ## 1.0.95 — 2026-12-09
 
 Built from engine 1.0.95. No tools added or removed.

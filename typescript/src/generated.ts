@@ -5,8 +5,8 @@
  * Run `python emit/emit_typescript.py` after a spec change; CI fails if
  * this file and the spec disagree.
  *
- * Engine API version: 1.0.95
- * Tools: 121
+ * Engine API version: 1.0.99
+ * Tools: 122
  */
 
 import type { ToolArguments, ToolResponse } from "./types.js";
@@ -41,6 +41,7 @@ export type ToolName =
   | "calculate_nodal_analysis"
   | "calculate_phase_cuts"
   | "calculate_pipe_traverse"
+  | "calculate_pipeline_traverse"
   | "calculate_pressure_drop"
   | "calculate_pump"
   | "calculate_pump_head"
@@ -189,6 +190,10 @@ export type FlowCorrelationName =
   | "SinglePhaseGas"
   | "SUPREME"
   | "TRICKLE";
+
+export type GasRateBasis =
+  | "free"
+  | "produced";
 
 export type HeaterCoolerModeName =
   | "fixed_duty"
@@ -536,12 +541,34 @@ export type CalculatePipeTraverseParams = {
   dissolved_gas_ratio?: number | null;
   flow_boundary?: PipeEnd | null;
   flow_correlation?: FlowCorrelationName | null;
+  fluid?: unknown;
   gas_mw?: number | null;
+  gas_rate_basis?: GasRateBasis | null;
   heat_transfer_coefficient?: number | null;
+  injected_gas_rate?: number | null;
   oil_density?: number | null;
   pressure_boundary?: PipeEnd | null;
   surrounding_temperature?: number | null;
   water_salinity?: number | null;
+};
+
+export type CalculatePipelineTraverseParams = {
+  fluid: unknown;
+  phase_rates_ksm3_day: number[];
+  pipe_segments: unknown;
+  pressure_mpa: number;
+  temperature_k: number;
+  flow_boundary?: PipeEnd | null;
+  flow_correlation?: FlowCorrelationName | null;
+  injected_gas_rate_ksm3_day?: number | null;
+  injection_points?: Record<string, unknown>[] | null;
+  pressure_boundary?: PipeEnd | null;
+  reference_measured_depth?: number | null;
+  reference_true_vertical_depth?: number | null;
+  reference_x?: number | null;
+  reference_y?: number | null;
+  reference_z?: number | null;
+  temperature_boundary?: PipeEnd | null;
 };
 
 export type CalculatePressureDropParams = {
@@ -1485,6 +1512,19 @@ export abstract class GeneratedMethods {
     params: CalculatePipeTraverseParams,
   ): Promise<ToolResponse> {
     return this.call("calculate_pipe_traverse", params);
+  }
+
+  /**
+   * March pressure and temperature along a multi-segment pipe or well, with
+   * the pressure and temperature each given at either end and optional gas
+   * injection.
+   *
+   * Costs 3 credits.
+   */
+  calculate_pipeline_traverse(
+    params: CalculatePipelineTraverseParams,
+  ): Promise<ToolResponse> {
+    return this.call("calculate_pipeline_traverse", params);
   }
 
   /**
