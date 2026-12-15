@@ -16,22 +16,25 @@ March pressure and temperature along a single straight pipe (one diameter, lengt
 |---|---|---|---|
 | `angle` | number | yes | Pipe angle from vertical in degrees, measured from the bottom end to the top end (0=vertical, 90=horizontal). Flow enters at `flow_boundary`: with the default "top", 0 is vertical downflow and 180 vertical upflow; with "bottom", 0 is vertical upflow. |
 | `diameter` | number | yes | Pipe inner diameter in meters |
-| `dissolved_gas_ratio` | number | no | Dissolved gas-oil ratio in Sm3/Sm3 (default: 90) |
+| `dissolved_gas_ratio` | number | no | Dissolved gas-oil ratio in Sm3/Sm3 (default: 90). Not with `fluid`. |
 | `flow_boundary` | string | no | End of the pipe where the fluid enters (default: "top") |
 | `flow_correlation` | string | no | Multiphase flow correlation (default: "Beggs-Brill") |
-| `gas_mw` | number | no | Gas molecular weight in g/mol (default: 20.279) |
-| `gas_rate` | number | yes | Free gas rate in Sm3/day at standard conditions. The oil carries oil_rate × dissolved_gas_ratio in solution on top of it, so subtract that from a total produced gas rate. |
+| `fluid` | object | no | Black-oil fluid in place of `gas_mw`, `oil_density`, `dissolved_gas_ratio` and `water_salinity`, as `compare_pipeline_correlations.fluid`: `fluid_type`, `reference_oil_density` (kg/m3), `dissolved_gas_ratio` (Sm3/Sm3), `reference_gas_mw` (g/mol), `saturation_pressure_correlation` and `oil_viscosity_correlation` are required; `salinity` (ppm), `solution_gas_mw` (g/mol) and the other correlation selectors are optional. Without it the fluid takes the default correlations (standing, beggs), so pass a model's fluid here to march with the correlations it names. |
+| `gas_mw` | number | no | Gas molecular weight in g/mol (default: 20.279). Not with `fluid`. |
+| `gas_rate` | number | yes | Gas rate in Sm3/day at standard conditions. What it counts is set by `gas_rate_basis`. |
+| `gas_rate_basis` | string | no | What `gas_rate` counts. "produced": all the gas produced with the oil, as a test separator measures it; the oil then carries gas_rate ÷ oil_rate in solution in place of the dissolved gas ratio given. "free" (default): only the gas beyond oil_rate × the dissolved gas ratio, which the oil carries on top of it; passing produced gas on this basis counts the solution gas twice. |
 | `heat_transfer_coefficient` | number | no | Overall heat transfer coefficient in W/(m².K), referred to the pipe inner surface (default: 5) |
+| `injected_gas_rate` | number | no | Gas in the stream that was not produced with the oil, such as lift gas, in Sm3/day (default: 0). It flows as gas on either basis. |
 | `inlet_pressure` | number | yes | Pressure in MPa at the `pressure_boundary` end of the pipe. That is the fluid inlet only when `pressure_boundary` equals `flow_boundary`; otherwise it is the fluid outlet and the march runs upstream from it. |
 | `inlet_temperature` | number | yes | Temperature in Kelvin of the fluid entering at `flow_boundary`, whichever end `inlet_pressure` is given at |
 | `length` | number | yes | Pipe length in meters |
-| `oil_density` | number | no | Stock-tank oil density in kg/m3 (default: 850) |
+| `oil_density` | number | no | Stock-tank oil density in kg/m3 (default: 850). Not with `fluid`. |
 | `oil_rate` | number | yes | Oil rate in Sm3/day |
 | `pressure_boundary` | string | no | End of the pipe where `inlet_pressure` is given (default: "top") |
 | `roughness` | number | yes | Absolute pipe roughness in meters |
 | `surrounding_temperature` | number | no | Surrounding/ambient temperature in Kelvin, for heat transfer (default: `inlet_temperature`, which makes the pipe isothermal) |
 | `water_rate` | number | yes | Water rate in Sm3/day |
-| `water_salinity` | number | no | Water salinity in ppm (default: 0) |
+| `water_salinity` | number | no | Water salinity in ppm (default: 0). Not with `fluid`. |
 
 ### Example: 1 km horizontal
 
@@ -93,6 +96,172 @@ March pressure and temperature along a single straight pipe (one diameter, lengt
             "oil_rate": 500,
             "roughness": 0.0001,
             "water_rate": 50
+        }))
+        .await?;
+    println!("{:?}", response.result);
+    ```
+
+## `calculate_pipeline_traverse`
+
+March pressure and temperature along a multi-segment pipe or well, with the pressure and temperature each given at either end and optional gas injection.
+
+**Price:** Costs 3 credits.
+
+**In each client:** [Python](../python.md#graphsolve.GraphSolve.calculate_pipeline_traverse) · [TypeScript](../typescript/api/classes/GraphSolve.md#calculate_pipeline_traverse) · [Rust](https://docs.rs/graphsolve/latest/graphsolve/struct.GraphSolve.html#method.calculate_pipeline_traverse)
+
+### Parameters
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `flow_boundary` | string | no | End of the pipe where the fluid enters (default: "bottom", the last listed segment, as on a network pipe flowing from its source to its target). |
+| `flow_correlation` | string | no | Multiphase flow correlation (default: "Beggs-Brill") |
+| `fluid` | object | yes | Black-oil fluid entering the pipe, as `compare_pipeline_correlations.fluid`: `fluid_type`, `reference_oil_density` (kg/m3), `dissolved_gas_ratio` (Sm3/Sm3), `reference_gas_mw` (g/mol), `saturation_pressure_correlation` and `oil_viscosity_correlation` are required; `salinity` (ppm), `solution_gas_mw` (g/mol) and the other correlation selectors are optional. With oil flowing, its `dissolved_gas_ratio` is replaced by the gas-oil ratio of the rates. |
+| `injected_gas_rate_ksm3_day` | number | no | Gas in the stream at the inlet that was not produced with the oil, such as lift gas that joined upstream [kSm³/day] (default: 0). It flows as gas and takes the fluid's gas molecular weight. From a solved network it is `results.mass_flow.free_gas_phase_rate`. |
+| `injection_points` | array | no | Gas that joins the stream inside the pipe, such as lift gas at a gas-lift valve. Downstream of each point the stream carries the added gas, and its gas takes the blended molecular weight. |
+| `phase_rates_ksm3_day` | array of number | yes | Rates entering the pipe at standard conditions [kSm³/day], as [gas, oil, water]. The gas rate is all the gas produced with the oil, as a test separator or a solved network's `results.mass_flow.gas_phase_rate` gives it. The oil carries gas ÷ oil in solution, in place of `fluid.dissolved_gas_ratio`, and releases it as the pressure falls; with no oil the gas flows as gas. Lift gas is not part of it: give gas already in the stream at the inlet in `injected_gas_rate_ksm3_day` and gas that joins inside the pipe in `injection_points`. |
+| `pipe_segments` | object | yes | Pipe geometry segments, as `compare_pipeline_correlations.pipe_segments` and `pipe_data.pipe_geometry` in a network model. "top" is the end of the first listed segment and "bottom" the end of the last; for a well list from the wellhead down. Each segment takes `segment_type` ("pipe" or "restriction"), `pipe_diameter` (m), `pipe_roughness` (m, absolute), `surrounding_temperature` (K), `heat_transfer_coefficient` (W/(m²·K)), an optional `thermal` block, an optional `annulus_inner_diameter` (m), and its geometry as one of: `pipe_length` (m) with `pipe_angle` (degrees from vertical going from the bottom end to the top end: 0 when the top end is straight above, 90 horizontal, 180 when it is straight below); `measured_depth` and `true_vertical_depth` (m) survey stations; or `end_x`, `end_y`, `end_z` (m, z up) end points. A segment's `surrounding_temperature` holds at its end nearer the fluid outlet and runs linearly to the next segment's. |
+| `pressure_boundary` | string | no | End of the pipe where `pressure_mpa` is given (default: the `flow_boundary` end). For a well flowing to a known wellhead pressure it is "top", with `flow_boundary` "bottom". |
+| `pressure_mpa` | number | yes | Pressure [MPa] at `pressure_boundary`. |
+| `reference_measured_depth` | number | no | Measured depth [m] at the top end of the pipe, which MD/TVD stations and `injection_points` are measured from (default: 0). |
+| `reference_true_vertical_depth` | number | no | True vertical depth [m] at `reference_measured_depth` (default: 0). |
+| `reference_x` | number | no | X coordinate [m] the first `end_x`/`end_y`/`end_z` segment starts from (default: 0). |
+| `reference_y` | number | no | Y coordinate [m] of that start point (default: 0). |
+| `reference_z` | number | no | Z coordinate [m, up] of that start point (default: 0). |
+| `temperature_boundary` | string | no | End of the pipe where `temperature_k` is given (default: the `flow_boundary` end, the entering fluid's temperature). At the other end it is the temperature the fluid leaves at, and the entering temperature is solved for. |
+| `temperature_k` | number | yes | Fluid temperature [K] at `temperature_boundary`. |
+
+### Example: bottomhole pressure from a wellhead pressure
+
+=== "Python"
+
+    ```python
+    from graphsolve import GraphSolve
+
+    gs = GraphSolve()
+    response = gs.calculate_pipeline_traverse(
+        flow_correlation="SUPREME",
+        fluid={
+            "dissolved_gas_ratio": 90.0,
+            "fluid_type": "oil",
+            "oil_viscosity_correlation": "beggs",
+            "reference_gas_mw": 20.279,
+            "reference_oil_density": 850.0,
+            "saturation_pressure_correlation": "standing"
+        },
+        phase_rates_ksm3_day=[45.0, 0.5, 0.2],
+        pipe_segments=[
+            {
+                "heat_transfer_coefficient": 8.0,
+                "pipe_angle": 0.0,
+                "pipe_diameter": 0.1,
+                "pipe_length": 1500.0,
+                "pipe_roughness": 0.0001,
+                "segment_type": "pipe",
+                "surrounding_temperature": 290.0
+            },
+            {
+                "heat_transfer_coefficient": 5.0,
+                "pipe_angle": 45.0,
+                "pipe_diameter": 0.1,
+                "pipe_length": 2000.0,
+                "pipe_roughness": 0.0001,
+                "segment_type": "pipe",
+                "surrounding_temperature": 335.0
+            }
+        ],
+        pressure_boundary="top",
+        pressure_mpa=2.5,
+        temperature_k=365.0,
+    )
+    print(response["result"])
+    ```
+
+=== "TypeScript"
+
+    ```ts
+    import { GraphSolve } from "@graphsolve/sdk";
+
+    const gs = new GraphSolve();
+    const response = await gs.calculate_pipeline_traverse({
+        "flow_correlation": "SUPREME",
+        "fluid": {
+            "dissolved_gas_ratio": 90.0,
+            "fluid_type": "oil",
+            "oil_viscosity_correlation": "beggs",
+            "reference_gas_mw": 20.279,
+            "reference_oil_density": 850.0,
+            "saturation_pressure_correlation": "standing"
+        },
+        "phase_rates_ksm3_day": [45.0, 0.5, 0.2],
+        "pipe_segments": [
+            {
+                "heat_transfer_coefficient": 8.0,
+                "pipe_angle": 0.0,
+                "pipe_diameter": 0.1,
+                "pipe_length": 1500.0,
+                "pipe_roughness": 0.0001,
+                "segment_type": "pipe",
+                "surrounding_temperature": 290.0
+            },
+            {
+                "heat_transfer_coefficient": 5.0,
+                "pipe_angle": 45.0,
+                "pipe_diameter": 0.1,
+                "pipe_length": 2000.0,
+                "pipe_roughness": 0.0001,
+                "segment_type": "pipe",
+                "surrounding_temperature": 335.0
+            }
+        ],
+        "pressure_boundary": "top",
+        "pressure_mpa": 2.5,
+        "temperature_k": 365.0
+    });
+    console.log(response.result);
+    ```
+
+=== "Rust"
+
+    ```rust
+    use graphsolve::GraphSolve;
+    use serde_json::json;
+
+    let gs = GraphSolve::new()?;
+    let response = gs
+        .call("calculate_pipeline_traverse", &json!({
+            "flow_correlation": "SUPREME",
+            "fluid": {
+                "dissolved_gas_ratio": 90.0,
+                "fluid_type": "oil",
+                "oil_viscosity_correlation": "beggs",
+                "reference_gas_mw": 20.279,
+                "reference_oil_density": 850.0,
+                "saturation_pressure_correlation": "standing"
+            },
+            "phase_rates_ksm3_day": [45.0, 0.5, 0.2],
+            "pipe_segments": [
+                {
+                    "heat_transfer_coefficient": 8.0,
+                    "pipe_angle": 0.0,
+                    "pipe_diameter": 0.1,
+                    "pipe_length": 1500.0,
+                    "pipe_roughness": 0.0001,
+                    "segment_type": "pipe",
+                    "surrounding_temperature": 290.0
+                },
+                {
+                    "heat_transfer_coefficient": 5.0,
+                    "pipe_angle": 45.0,
+                    "pipe_diameter": 0.1,
+                    "pipe_length": 2000.0,
+                    "pipe_roughness": 0.0001,
+                    "segment_type": "pipe",
+                    "surrounding_temperature": 335.0
+                }
+            ],
+            "pressure_boundary": "top",
+            "pressure_mpa": 2.5,
+            "temperature_k": 365.0
         }))
         .await?;
     println!("{:?}", response.result);

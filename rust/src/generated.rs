@@ -4,15 +4,15 @@
 //! Run `python emit/emit_rust.py` after a spec change; CI fails if this
 //! file and the spec disagree.
 //!
-//! Engine API version: 1.0.95
-//! Tools: 121
+//! Engine API version: 1.0.99
+//! Tools: 122
 
 use serde::{Deserialize, Serialize};
 
 use crate::{GraphSolve, Result, ToolResponse};
 
 /// Every tool this client knows about, in the order the API lists them.
-pub const TOOL_NAMES: [&str; 121] = [
+pub const TOOL_NAMES: [&str; 122] = [
     "adjust_composition_to_gor",
     "adjust_composition_to_phase_ratio",
     "aggregate_type_well",
@@ -41,6 +41,7 @@ pub const TOOL_NAMES: [&str; 121] = [
     "calculate_nodal_analysis",
     "calculate_phase_cuts",
     "calculate_pipe_traverse",
+    "calculate_pipeline_traverse",
     "calculate_pressure_drop",
     "calculate_pump",
     "calculate_pump_head",
@@ -286,6 +287,20 @@ pub enum FlowCorrelationName {
     Supreme,
     #[serde(rename = "TRICKLE")]
     Trickle,
+}
+
+/// What the gas rate given to a pipe tool counts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum GasRateBasis {
+    /// Gas beyond what the oil holds in solution at the fluid's
+    /// `dissolved_gas_ratio`.
+    #[serde(rename = "free")]
+    Free,
+    /// All the gas produced with the oil, as a test separator measures it.
+    /// The oil then carries gas ÷ oil in place of the fluid's
+    /// `dissolved_gas_ratio`.
+    #[serde(rename = "produced")]
+    Produced,
 }
 
 /// Heater/cooler operating mode, spelt as the network `heater_cooler_data.mode`.
@@ -1225,9 +1240,8 @@ pub struct CalculatePipeTraverseParams {
     pub angle: f64,
     /// Pipe inner diameter in meters
     pub diameter: f64,
-    /// Free gas rate in Sm3/day at standard conditions. The oil carries oil_rate ×
-    /// dissolved_gas_ratio in solution on top of it, so subtract that from a total
-    /// produced gas rate.
+    /// Gas rate in Sm3/day at standard conditions. What it counts is set by
+    /// `gas_rate_basis`.
     pub gas_rate: f64,
     /// Pressure in MPa at the `pressure_boundary` end of the pipe. That is the
     /// fluid inlet only when `pressure_boundary` equals `flow_boundary`; otherwise
@@ -1244,7 +1258,7 @@ pub struct CalculatePipeTraverseParams {
     pub roughness: f64,
     /// Water rate in Sm3/day
     pub water_rate: f64,
-    /// Dissolved gas-oil ratio in Sm3/Sm3 (default: 90)
+    /// Dissolved gas-oil ratio in Sm3/Sm3 (default: 90). Not with `fluid`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dissolved_gas_ratio: Option<f64>,
     /// End of the pipe where the fluid enters (default: "top")
@@ -1253,14 +1267,35 @@ pub struct CalculatePipeTraverseParams {
     /// Multiphase flow correlation (default: "Beggs-Brill")
     #[serde(skip_serializing_if = "Option::is_none")]
     pub flow_correlation: Option<FlowCorrelationName>,
-    /// Gas molecular weight in g/mol (default: 20.279)
+    /// Black-oil fluid in place of `gas_mw`, `oil_density`, `dissolved_gas_ratio`
+    /// and `water_salinity`, as `compare_pipeline_correlations.fluid`:
+    /// `fluid_type`, `reference_oil_density` (kg/m3), `dissolved_gas_ratio`
+    /// (Sm3/Sm3), `reference_gas_mw` (g/mol), `saturation_pressure_correlation` and
+    /// `oil_viscosity_correlation` are required; `salinity` (ppm),
+    /// `solution_gas_mw` (g/mol) and the other correlation selectors are optional.
+    /// Without it the fluid takes the default correlations (standing, beggs), so
+    /// pass a model's fluid here to march with the correlations it names.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fluid: Option<serde_json::Value>,
+    /// Gas molecular weight in g/mol (default: 20.279). Not with `fluid`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gas_mw: Option<f64>,
+    /// What `gas_rate` counts. "produced": all the gas produced with the oil, as a
+    /// test separator measures it; the oil then carries gas_rate ÷ oil_rate in
+    /// solution in place of the dissolved gas ratio given. "free" (default): only
+    /// the gas beyond oil_rate × the dissolved gas ratio, which the oil carries on
+    /// top of it; passing produced gas on this basis counts the solution gas twice.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gas_rate_basis: Option<GasRateBasis>,
     /// Overall heat transfer coefficient in W/(m².K), referred to the pipe inner
     /// surface (default: 5)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub heat_transfer_coefficient: Option<f64>,
-    /// Stock-tank oil density in kg/m3 (default: 850)
+    /// Gas in the stream that was not produced with the oil, such as lift gas, in
+    /// Sm3/day (default: 0). It flows as gas on either basis.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub injected_gas_rate: Option<f64>,
+    /// Stock-tank oil density in kg/m3 (default: 850). Not with `fluid`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub oil_density: Option<f64>,
     /// End of the pipe where `inlet_pressure` is given (default: "top")
@@ -1270,9 +1305,95 @@ pub struct CalculatePipeTraverseParams {
     /// `inlet_temperature`, which makes the pipe isothermal)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub surrounding_temperature: Option<f64>,
-    /// Water salinity in ppm (default: 0)
+    /// Water salinity in ppm (default: 0). Not with `fluid`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub water_salinity: Option<f64>,
+}
+
+/// Arguments for [`GraphSolve::calculate_pipeline_traverse`](crate::GraphSolve::calculate_pipeline_traverse).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CalculatePipelineTraverseParams {
+    /// Black-oil fluid entering the pipe, as `compare_pipeline_correlations.fluid`:
+    /// `fluid_type`, `reference_oil_density` (kg/m3), `dissolved_gas_ratio`
+    /// (Sm3/Sm3), `reference_gas_mw` (g/mol), `saturation_pressure_correlation` and
+    /// `oil_viscosity_correlation` are required; `salinity` (ppm),
+    /// `solution_gas_mw` (g/mol) and the other correlation selectors are optional.
+    /// With oil flowing, its `dissolved_gas_ratio` is replaced by the gas-oil ratio
+    /// of the rates.
+    pub fluid: serde_json::Value,
+    /// Rates entering the pipe at standard conditions \[kSm³/day\], as \[gas, oil,
+    /// water\]. The gas rate is all the gas produced with the oil, as a test
+    /// separator or a solved network's `results.mass_flow.gas_phase_rate` gives it.
+    /// The oil carries gas ÷ oil in solution, in place of
+    /// `fluid.dissolved_gas_ratio`, and releases it as the pressure falls; with no
+    /// oil the gas flows as gas. Lift gas is not part of it: give gas already in
+    /// the stream at the inlet in `injected_gas_rate_ksm3_day` and gas that joins
+    /// inside the pipe in `injection_points`.
+    pub phase_rates_ksm3_day: Vec<f64>,
+    /// Pipe geometry segments, as `compare_pipeline_correlations.pipe_segments` and
+    /// `pipe_data.pipe_geometry` in a network model. "top" is the end of the first
+    /// listed segment and "bottom" the end of the last; for a well list from the
+    /// wellhead down. Each segment takes `segment_type` ("pipe" or "restriction"),
+    /// `pipe_diameter` (m), `pipe_roughness` (m, absolute),
+    /// `surrounding_temperature` (K), `heat_transfer_coefficient` (W/(m²·K)), an
+    /// optional `thermal` block, an optional `annulus_inner_diameter` (m), and its
+    /// geometry as one of: `pipe_length` (m) with `pipe_angle` (degrees from
+    /// vertical going from the bottom end to the top end: 0 when the top end is
+    /// straight above, 90 horizontal, 180 when it is straight below);
+    /// `measured_depth` and `true_vertical_depth` (m) survey stations; or `end_x`,
+    /// `end_y`, `end_z` (m, z up) end points. A segment's `surrounding_temperature`
+    /// holds at its end nearer the fluid outlet and runs linearly to the next
+    /// segment's.
+    pub pipe_segments: serde_json::Value,
+    /// Pressure \[MPa\] at `pressure_boundary`.
+    pub pressure_mpa: f64,
+    /// Fluid temperature \[K\] at `temperature_boundary`.
+    pub temperature_k: f64,
+    /// End of the pipe where the fluid enters (default: "bottom", the last listed
+    /// segment, as on a network pipe flowing from its source to its target).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub flow_boundary: Option<PipeEnd>,
+    /// Multiphase flow correlation (default: "Beggs-Brill")
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub flow_correlation: Option<FlowCorrelationName>,
+    /// Gas in the stream at the inlet that was not produced with the oil, such as
+    /// lift gas that joined upstream \[kSm³/day\] (default: 0). It flows as gas and
+    /// takes the fluid's gas molecular weight. From a solved network it is
+    /// `results.mass_flow.free_gas_phase_rate`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub injected_gas_rate_ksm3_day: Option<f64>,
+    /// Gas that joins the stream inside the pipe, such as lift gas at a gas-lift
+    /// valve. Downstream of each point the stream carries the added gas, and its
+    /// gas takes the blended molecular weight.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub injection_points: Option<Vec<serde_json::Value>>,
+    /// End of the pipe where `pressure_mpa` is given (default: the `flow_boundary`
+    /// end). For a well flowing to a known wellhead pressure it is "top", with
+    /// `flow_boundary` "bottom".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pressure_boundary: Option<PipeEnd>,
+    /// Measured depth \[m\] at the top end of the pipe, which MD/TVD stations and
+    /// `injection_points` are measured from (default: 0).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reference_measured_depth: Option<f64>,
+    /// True vertical depth \[m\] at `reference_measured_depth` (default: 0).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reference_true_vertical_depth: Option<f64>,
+    /// X coordinate \[m\] the first `end_x`/`end_y`/`end_z` segment starts from
+    /// (default: 0).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reference_x: Option<f64>,
+    /// Y coordinate \[m\] of that start point (default: 0).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reference_y: Option<f64>,
+    /// Z coordinate \[m, up\] of that start point (default: 0).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reference_z: Option<f64>,
+    /// End of the pipe where `temperature_k` is given (default: the `flow_boundary`
+    /// end, the entering fluid's temperature). At the other end it is the
+    /// temperature the fluid leaves at, and the entering temperature is solved for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub temperature_boundary: Option<PipeEnd>,
 }
 
 /// Arguments for [`GraphSolve::calculate_pressure_drop`](crate::GraphSolve::calculate_pressure_drop).
@@ -4541,6 +4662,24 @@ impl GraphSolve {
         params: CalculatePipeTraverseParams,
     ) -> Result<ToolResponse> {
         self.call("calculate_pipe_traverse", &params).await
+    }
+
+    /// March pressure and temperature along a multi-segment pipe or well, with
+    /// the pressure and temperature each given at either end and optional gas
+    /// injection.
+    ///
+    /// Costs 3 credits.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::SolverDidNotConverge`](crate::Error::SolverDidNotConverge)
+    /// when the calculation ran and produced no answer, which is charged.
+    /// Every other variant means nothing was computed and nothing was billed.
+    pub async fn calculate_pipeline_traverse(
+        &self,
+        params: CalculatePipelineTraverseParams,
+    ) -> Result<ToolResponse> {
+        self.call("calculate_pipeline_traverse", &params).await
     }
 
     /// Multiphase pressure gradient at one point in a pipe using a chosen

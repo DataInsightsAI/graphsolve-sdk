@@ -4,8 +4,8 @@ GENERATED FROM spec/graphsolve-v1.json — DO NOT EDIT BY HAND.
 Run `python emit/emit_python.py` after a spec change; CI fails if this
 file and the spec disagree.
 
-Engine API version: 1.0.95
-Tools: 121
+Engine API version: 1.0.99
+Tools: 122
 """
 
 from __future__ import annotations
@@ -809,8 +809,11 @@ class GeneratedMethods:
         dissolved_gas_ratio: float | None = None,
         flow_boundary: Literal["top", "bottom"] | None = None,
         flow_correlation: Literal["Aziz", "Baxendell-Thomas", "Beggs-Brill", "CHAOS", "Dukler", "Duns-Ros", "Fancher-Brown", "GOAT", "Gray", "Griffith-Wallis", "Hagedorn-Slug", "KISS", "Mist", "ml_tuned", "Mukherjee-Brill", "Poettmann-Carpenter", "Default", "QC-high", "QC-low", "SinglePhaseGas", "SUPREME", "TRICKLE"] | None = None,
+        fluid: Any | None = None,
         gas_mw: float | None = None,
+        gas_rate_basis: Literal["free", "produced"] | None = None,
         heat_transfer_coefficient: float | None = None,
+        injected_gas_rate: float | None = None,
         oil_density: float | None = None,
         pressure_boundary: Literal["top", "bottom"] | None = None,
         surrounding_temperature: float | None = None,
@@ -836,12 +839,63 @@ class GeneratedMethods:
                 dissolved_gas_ratio=dissolved_gas_ratio,
                 flow_boundary=flow_boundary,
                 flow_correlation=flow_correlation,
+                fluid=fluid,
                 gas_mw=gas_mw,
+                gas_rate_basis=gas_rate_basis,
                 heat_transfer_coefficient=heat_transfer_coefficient,
+                injected_gas_rate=injected_gas_rate,
                 oil_density=oil_density,
                 pressure_boundary=pressure_boundary,
                 surrounding_temperature=surrounding_temperature,
                 water_salinity=water_salinity,
+            ),
+        )
+
+    def calculate_pipeline_traverse(
+        self,
+        *,
+        fluid: Any,
+        phase_rates_ksm3_day: list[float],
+        pipe_segments: Any,
+        pressure_mpa: float,
+        temperature_k: float,
+        flow_boundary: Literal["top", "bottom"] | None = None,
+        flow_correlation: Literal["Aziz", "Baxendell-Thomas", "Beggs-Brill", "CHAOS", "Dukler", "Duns-Ros", "Fancher-Brown", "GOAT", "Gray", "Griffith-Wallis", "Hagedorn-Slug", "KISS", "Mist", "ml_tuned", "Mukherjee-Brill", "Poettmann-Carpenter", "Default", "QC-high", "QC-low", "SinglePhaseGas", "SUPREME", "TRICKLE"] | None = None,
+        injected_gas_rate_ksm3_day: float | None = None,
+        injection_points: list[dict[str, Any]] | None = None,
+        pressure_boundary: Literal["top", "bottom"] | None = None,
+        reference_measured_depth: float | None = None,
+        reference_true_vertical_depth: float | None = None,
+        reference_x: float | None = None,
+        reference_y: float | None = None,
+        reference_z: float | None = None,
+        temperature_boundary: Literal["top", "bottom"] | None = None,
+    ) -> dict[str, Any]:
+        """March pressure and temperature along a multi-segment pipe or well, with
+        the pressure and temperature each given at either end and optional gas
+        injection.
+
+        Costs 3 credits.
+        """
+        return self.call(
+            "calculate_pipeline_traverse",
+            _present(
+                fluid=fluid,
+                phase_rates_ksm3_day=phase_rates_ksm3_day,
+                pipe_segments=pipe_segments,
+                pressure_mpa=pressure_mpa,
+                temperature_k=temperature_k,
+                flow_boundary=flow_boundary,
+                flow_correlation=flow_correlation,
+                injected_gas_rate_ksm3_day=injected_gas_rate_ksm3_day,
+                injection_points=injection_points,
+                pressure_boundary=pressure_boundary,
+                reference_measured_depth=reference_measured_depth,
+                reference_true_vertical_depth=reference_true_vertical_depth,
+                reference_x=reference_x,
+                reference_y=reference_y,
+                reference_z=reference_z,
+                temperature_boundary=temperature_boundary,
             ),
         )
 

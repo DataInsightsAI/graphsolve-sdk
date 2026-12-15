@@ -2,7 +2,7 @@
 
 # Tool reference
 
-Every tool the API offers, generated from the API specification (engine 1.0.95). Each tool is `POST /v1/tools/{name}`, and each client has a method of the same name.
+Every tool the API offers, generated from the API specification (engine 1.0.99). Each tool is `POST /v1/tools/{name}`, and each client has a method of the same name.
 
 | Tool | Domain | What it does | Price |
 |---|---|---|---|
@@ -31,6 +31,7 @@ Every tool the API offers, generated from the API specification (engine 1.0.95).
 | [`calculate_choke_size`](choke.md#calculate_choke_size) | Chokes | Size a choke: find the bean diameter that gives a target downstream pressure at the supplied rates. | Costs 1 credit. |
 | [`calculate_rate_from_choke`](choke.md#calculate_rate_from_choke) | Chokes | Find the rates a fixed choke passes for a given pressure drop, holding a phase or ratio (watercut/GOR/WGR/CGR) fixed. | Costs 1 credit. |
 | [`calculate_pipe_traverse`](pipeline.md#calculate_pipe_traverse) | Pipelines | March pressure and temperature along a single straight pipe (one diameter, length and angle) with heat transfer. | Costs 3 credits. |
+| [`calculate_pipeline_traverse`](pipeline.md#calculate_pipeline_traverse) | Pipelines | March pressure and temperature along a multi-segment pipe or well, with the pressure and temperature each given at either end and optional gas injection. | Costs 3 credits. |
 | [`compare_pipeline_correlations`](pipeline.md#compare_pipeline_correlations) | Pipelines | Walk a multi-segment pipe with each correlation and compare the predicted outlet pressure. | Costs 3 credits. |
 | [`list_transient_solvers`](transient.md#list_transient_solvers) | Transient pipe flow | Which of the three transient schemes to use, what each carries, and the conventions every transient request shares. | Free. |
 | [`run_transient_field`](transient.md#run_transient_field) | Transient pipe flow | Transient multiphase pipe flow, fully implicit three-zone six-field (Graphsolve-Field): for severe slugging and countercurrent flow. | Costs 250 credits, plus 1 per 50 ms beyond the first 30 s of compute. |

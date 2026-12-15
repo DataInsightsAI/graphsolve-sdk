@@ -2370,6 +2370,21 @@
           }
         ]
       },
+      "GasRateBasis": {
+        "description": "What the gas rate given to a pipe tool counts.",
+        "oneOf": [
+          {
+            "const": "free",
+            "description": "Gas beyond what the oil holds in solution at the fluid's\n`dissolved_gas_ratio`.",
+            "type": "string"
+          },
+          {
+            "const": "produced",
+            "description": "All the gas produced with the oil, as a test separator measures it.\nThe oil then carries gas ÷ oil in place of the fluid's\n`dissolved_gas_ratio`.",
+            "type": "string"
+          }
+        ]
+      },
       "GasViscosityCorrelationName": {
         "description": "Dry-gas viscosity correlation.",
         "oneOf": [
@@ -3552,8 +3567,27 @@
         "additionalProperties": false,
         "description": "Inlet boundary state for `compare_pipeline_correlations`.",
         "properties": {
+          "gas_rate_basis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GasRateBasis"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the gas rate counts. \"produced\": all the gas produced with the\noil, as a test separator or a solved network's\n`results.mass_flow.gas_phase_rate` gives it; the oil then carries\ngas ÷ oil in solution in place of `fluid.dissolved_gas_ratio` and\nreleases it as the pressure falls. \"free\" (default): only the gas\nbeyond oil × `fluid.dissolved_gas_ratio`, which the oil carries on\ntop of it; passing produced gas on this basis counts the solution\ngas twice."
+          },
+          "injected_gas_rate_ksm3_day": {
+            "description": "Gas in the stream that was not produced with the oil, such as lift\ngas [kSm³/day] (default: 0). It flows as gas on either basis and\ntakes the fluid's gas molecular weight. From a solved network it is\n`results.mass_flow.free_gas_phase_rate`.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "phase_rates_ksm3_day": {
-            "description": "Volumetric phase rates at standard conditions [kSm³/day —\nthousand standard cubic metres per day], in the canonical\n[gas, oil, water] order. Same unit as the solver's MassFlow\ndataclass (`gas_phase_rate` / `oil_phase_rate` / `water_phase_rate`).",
+            "description": "Volumetric phase rates at standard conditions [kSm³/day —\nthousand standard cubic metres per day], in the canonical\n[gas, oil, water] order. What the gas rate counts is set by\n`gas_rate_basis`.",
             "items": {
               "format": "double",
               "type": "number"
@@ -3577,6 +3611,43 @@
           "pressure_mpa",
           "temperature_k",
           "phase_rates_ksm3_day"
+        ],
+        "type": "object"
+      },
+      "PipelineInjectionPointParams": {
+        "additionalProperties": false,
+        "description": "Gas that joins the stream at a point along the pipe of\n`calculate_pipeline_traverse`.",
+        "properties": {
+          "gas_mw": {
+            "description": "Molecular weight of the gas [g/mol] (default:\n`fluid.reference_gas_mw`).",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "gas_rate_ksm3_day": {
+            "description": "Gas rate at standard conditions [kSm³/day], above zero.",
+            "format": "double",
+            "type": "number"
+          },
+          "measured_depth": {
+            "description": "Where the gas joins, as a measured depth [m] along the pipe from the\nend of the first listed segment, on the datum of\n`reference_measured_depth`. It must lie inside the pipe, not at an\nend.",
+            "format": "double",
+            "type": "number"
+          },
+          "temperature_k": {
+            "description": "Temperature the gas arrives at [K]. The stream takes the mixed\ntemperature of the two. Without it the gas arrives at the stream's\ntemperature.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "measured_depth",
+          "gas_rate_ksm3_day"
         ],
         "type": "object"
       },
@@ -5437,7 +5508,7 @@
       "name": "Proprietary"
     },
     "title": "GraphSolve Engine API",
-    "version": "1.0.95"
+    "version": "1.0.99"
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "openapi": "3.1.0",
@@ -10926,7 +10997,7 @@
                     "type": "number"
                   },
                   "dissolved_gas_ratio": {
-                    "description": "Dissolved gas-oil ratio in Sm3/Sm3 (default: 90)",
+                    "description": "Dissolved gas-oil ratio in Sm3/Sm3 (default: 90). Not with `fluid`.",
                     "format": "double",
                     "type": [
                       "number",
@@ -10955,8 +11026,11 @@
                     ],
                     "description": "Multiphase flow correlation (default: \"Beggs-Brill\")"
                   },
+                  "fluid": {
+                    "description": "Black-oil fluid in place of `gas_mw`, `oil_density`,\n`dissolved_gas_ratio` and `water_salinity`, as\n`compare_pipeline_correlations.fluid`: `fluid_type`,\n`reference_oil_density` (kg/m3), `dissolved_gas_ratio` (Sm3/Sm3),\n`reference_gas_mw` (g/mol), `saturation_pressure_correlation` and\n`oil_viscosity_correlation` are required; `salinity` (ppm),\n`solution_gas_mw` (g/mol) and the other correlation selectors are\noptional. Without it the fluid takes the default correlations\n(standing, beggs), so pass a model's fluid here to march with the\ncorrelations it names."
+                  },
                   "gas_mw": {
-                    "description": "Gas molecular weight in g/mol (default: 20.279)",
+                    "description": "Gas molecular weight in g/mol (default: 20.279). Not with `fluid`.",
                     "format": "double",
                     "type": [
                       "number",
@@ -10964,12 +11038,31 @@
                     ]
                   },
                   "gas_rate": {
-                    "description": "Free gas rate in Sm3/day at standard conditions. The oil carries\noil_rate × dissolved_gas_ratio in solution on top of it, so subtract\nthat from a total produced gas rate.",
+                    "description": "Gas rate in Sm3/day at standard conditions. What it counts is set by\n`gas_rate_basis`.",
                     "format": "double",
                     "type": "number"
                   },
+                  "gas_rate_basis": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/GasRateBasis"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "What `gas_rate` counts. \"produced\": all the gas produced with the\noil, as a test separator measures it; the oil then carries\ngas_rate ÷ oil_rate in solution in place of the dissolved gas ratio\ngiven. \"free\" (default): only the gas beyond oil_rate × the dissolved\ngas ratio, which the oil carries on top of it; passing produced gas\non this basis counts the solution gas twice."
+                  },
                   "heat_transfer_coefficient": {
                     "description": "Overall heat transfer coefficient in W/(m².K), referred to the pipe\ninner surface (default: 5)",
+                    "format": "double",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "injected_gas_rate": {
+                    "description": "Gas in the stream that was not produced with the oil, such as lift\ngas, in Sm3/day (default: 0). It flows as gas on either basis.",
                     "format": "double",
                     "type": [
                       "number",
@@ -10992,7 +11085,7 @@
                     "type": "number"
                   },
                   "oil_density": {
-                    "description": "Stock-tank oil density in kg/m3 (default: 850)",
+                    "description": "Stock-tank oil density in kg/m3 (default: 850). Not with `fluid`.",
                     "format": "double",
                     "type": [
                       "number",
@@ -11034,7 +11127,7 @@
                     "type": "number"
                   },
                   "water_salinity": {
-                    "description": "Water salinity in ppm (default: 0)",
+                    "description": "Water salinity in ppm (default: 0). Not with `fluid`.",
                     "format": "double",
                     "type": [
                       "number",
@@ -11123,6 +11216,324 @@
           }
         },
         "summary": "March pressure and temperature along a single straight pipe (one diameter, length and angle) with heat transfer.",
+        "tags": [
+          "pipeline"
+        ],
+        "x-graphsolve-credits": {
+          "base_credits": 3,
+          "free_ms": 2000,
+          "ms_per_credit": 0
+        }
+      }
+    },
+    "/v1/tools/calculate_pipeline_traverse": {
+      "post": {
+        "description": "March pressure and temperature along a multi-segment pipe or well, with the pressure and temperature each given at either end and optional gas injection.",
+        "operationId": "calculate_pipeline_traverse",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "bottomhole pressure from a wellhead pressure": {
+                  "value": {
+                    "flow_correlation": "SUPREME",
+                    "fluid": {
+                      "dissolved_gas_ratio": 90.0,
+                      "fluid_type": "oil",
+                      "oil_viscosity_correlation": "beggs",
+                      "reference_gas_mw": 20.279,
+                      "reference_oil_density": 850.0,
+                      "saturation_pressure_correlation": "standing"
+                    },
+                    "phase_rates_ksm3_day": [
+                      45.0,
+                      0.5,
+                      0.2
+                    ],
+                    "pipe_segments": [
+                      {
+                        "heat_transfer_coefficient": 8.0,
+                        "pipe_angle": 0.0,
+                        "pipe_diameter": 0.1,
+                        "pipe_length": 1500.0,
+                        "pipe_roughness": 0.0001,
+                        "segment_type": "pipe",
+                        "surrounding_temperature": 290.0
+                      },
+                      {
+                        "heat_transfer_coefficient": 5.0,
+                        "pipe_angle": 45.0,
+                        "pipe_diameter": 0.1,
+                        "pipe_length": 2000.0,
+                        "pipe_roughness": 0.0001,
+                        "segment_type": "pipe",
+                        "surrounding_temperature": 335.0
+                      }
+                    ],
+                    "pressure_boundary": "top",
+                    "pressure_mpa": 2.5,
+                    "temperature_k": 365.0
+                  }
+                },
+                "gas-lifted well": {
+                  "value": {
+                    "flow_correlation": "SUPREME",
+                    "fluid": {
+                      "dissolved_gas_ratio": 90.0,
+                      "fluid_type": "oil",
+                      "oil_viscosity_correlation": "beggs",
+                      "reference_gas_mw": 20.279,
+                      "reference_oil_density": 850.0,
+                      "saturation_pressure_correlation": "standing"
+                    },
+                    "injection_points": [
+                      {
+                        "gas_mw": 18.5,
+                        "gas_rate_ksm3_day": 50.0,
+                        "measured_depth": 2400.0,
+                        "temperature_k": 320.0
+                      }
+                    ],
+                    "phase_rates_ksm3_day": [
+                      45.0,
+                      0.5,
+                      0.2
+                    ],
+                    "pipe_segments": [
+                      {
+                        "heat_transfer_coefficient": 8.0,
+                        "pipe_angle": 0.0,
+                        "pipe_diameter": 0.1,
+                        "pipe_length": 1500.0,
+                        "pipe_roughness": 0.0001,
+                        "segment_type": "pipe",
+                        "surrounding_temperature": 290.0
+                      },
+                      {
+                        "heat_transfer_coefficient": 5.0,
+                        "pipe_angle": 45.0,
+                        "pipe_diameter": 0.1,
+                        "pipe_length": 2000.0,
+                        "pipe_roughness": 0.0001,
+                        "segment_type": "pipe",
+                        "surrounding_temperature": 335.0
+                      }
+                    ],
+                    "pressure_boundary": "top",
+                    "pressure_mpa": 2.5,
+                    "temperature_k": 365.0
+                  }
+                }
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "flow_boundary": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/PipeEnd"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "End of the pipe where the fluid enters (default: \"bottom\", the last\nlisted segment, as on a network pipe flowing from its source to its\ntarget)."
+                  },
+                  "flow_correlation": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/FlowCorrelationName"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Multiphase flow correlation (default: \"Beggs-Brill\")"
+                  },
+                  "fluid": {
+                    "description": "Black-oil fluid entering the pipe, as\n`compare_pipeline_correlations.fluid`: `fluid_type`,\n`reference_oil_density` (kg/m3), `dissolved_gas_ratio` (Sm3/Sm3),\n`reference_gas_mw` (g/mol), `saturation_pressure_correlation` and\n`oil_viscosity_correlation` are required; `salinity` (ppm),\n`solution_gas_mw` (g/mol) and the other correlation selectors are\noptional. With oil flowing, its `dissolved_gas_ratio` is replaced by\nthe gas-oil ratio of the rates."
+                  },
+                  "injected_gas_rate_ksm3_day": {
+                    "description": "Gas in the stream at the inlet that was not produced with the oil,\nsuch as lift gas that joined upstream [kSm³/day] (default: 0). It\nflows as gas and takes the fluid's gas molecular weight. From a\nsolved network it is `results.mass_flow.free_gas_phase_rate`.",
+                    "format": "double",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "injection_points": {
+                    "description": "Gas that joins the stream inside the pipe, such as lift gas at a\ngas-lift valve. Downstream of each point the stream carries the added\ngas, and its gas takes the blended molecular weight.",
+                    "items": {
+                      "$ref": "#/components/schemas/PipelineInjectionPointParams"
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  "phase_rates_ksm3_day": {
+                    "description": "Rates entering the pipe at standard conditions [kSm³/day], as\n[gas, oil, water]. The gas rate is all the gas produced with the\noil, as a test separator or a solved network's\n`results.mass_flow.gas_phase_rate` gives it. The oil carries\ngas ÷ oil in solution, in place of `fluid.dissolved_gas_ratio`, and\nreleases it as the pressure falls; with no oil the gas flows as gas.\nLift gas is not part of it: give gas already in the stream at the\ninlet in `injected_gas_rate_ksm3_day` and gas that joins inside the\npipe in `injection_points`.",
+                    "items": {
+                      "format": "double",
+                      "type": "number"
+                    },
+                    "maxItems": 3,
+                    "minItems": 3,
+                    "type": "array"
+                  },
+                  "pipe_segments": {
+                    "description": "Pipe geometry segments, as `compare_pipeline_correlations.pipe_segments`\nand `pipe_data.pipe_geometry` in a network model. \"top\" is the end of\nthe first listed segment and \"bottom\" the end of the last; for a well\nlist from the wellhead down. Each segment takes `segment_type`\n(\"pipe\" or \"restriction\"), `pipe_diameter` (m), `pipe_roughness` (m,\nabsolute), `surrounding_temperature` (K), `heat_transfer_coefficient`\n(W/(m²·K)), an optional `thermal` block, an optional\n`annulus_inner_diameter` (m), and its geometry as one of:\n`pipe_length` (m) with `pipe_angle` (degrees from vertical going from\nthe bottom end to the top end: 0 when the top end is straight above,\n90 horizontal, 180 when it is straight below); `measured_depth` and\n`true_vertical_depth` (m) survey stations; or `end_x`, `end_y`,\n`end_z` (m, z up) end points. A segment's `surrounding_temperature`\nholds at its end nearer the fluid outlet and runs linearly to the\nnext segment's."
+                  },
+                  "pressure_boundary": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/PipeEnd"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "End of the pipe where `pressure_mpa` is given (default: the\n`flow_boundary` end). For a well flowing to a known wellhead pressure\nit is \"top\", with `flow_boundary` \"bottom\"."
+                  },
+                  "pressure_mpa": {
+                    "description": "Pressure [MPa] at `pressure_boundary`.",
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "reference_measured_depth": {
+                    "description": "Measured depth [m] at the top end of the pipe, which MD/TVD stations\nand `injection_points` are measured from (default: 0).",
+                    "format": "double",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "reference_true_vertical_depth": {
+                    "description": "True vertical depth [m] at `reference_measured_depth` (default: 0).",
+                    "format": "double",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "reference_x": {
+                    "description": "X coordinate [m] the first `end_x`/`end_y`/`end_z` segment starts\nfrom (default: 0).",
+                    "format": "double",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "reference_y": {
+                    "description": "Y coordinate [m] of that start point (default: 0).",
+                    "format": "double",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "reference_z": {
+                    "description": "Z coordinate [m, up] of that start point (default: 0).",
+                    "format": "double",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "temperature_boundary": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/PipeEnd"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "End of the pipe where `temperature_k` is given (default: the\n`flow_boundary` end, the entering fluid's temperature). At the other\nend it is the temperature the fluid leaves at, and the entering\ntemperature is solved for."
+                  },
+                  "temperature_k": {
+                    "description": "Fluid temperature [K] at `temperature_boundary`.",
+                    "format": "double",
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "pipe_segments",
+                  "fluid",
+                  "phase_rates_ksm3_day",
+                  "pressure_mpa",
+                  "temperature_k"
+                ],
+                "title": "PipelineTraverseParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolResponse"
+                }
+              }
+            },
+            "description": "The tool ran. `status` is `success`, or `error` with `failure_kind: computation_failed` when the calculation itself produced no answer — which is a real result and IS charged."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolResponse"
+                }
+              }
+            },
+            "description": "Invalid input. The payload was malformed or semantically wrong; nothing was computed and no credits were charged. `failure_kind` is `invalid_input`."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolResponse"
+                }
+              }
+            },
+            "description": "Missing, invalid or expired access token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolResponse"
+                }
+              }
+            },
+            "description": "The access token lacks the scope this tool needs: `engine:read` for free lookups, `engine:solve` for anything that runs a calculation."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolResponse"
+                }
+              }
+            },
+            "description": "Internal error. Never charged."
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolResponse"
+                }
+              }
+            },
+            "description": "The dispatch layer failed before or during the call. Never charged; safe to retry."
+          }
+        },
+        "summary": "March pressure and temperature along a multi-segment pipe or well, with the pressure and temperature each given at either end and optional gas injection.",
         "tags": [
           "pipeline"
         ],
