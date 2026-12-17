@@ -1045,6 +1045,13 @@
         "additionalProperties": false,
         "description": "Match parameters on the black-oil correlations. Every property is\noptional; one left out is not matched.",
         "properties": {
+          "bubble_point_on_solution_gas": {
+            "description": "With a matched solution_gas_ratio: take the bubble point as the\npressure at which the matched Rs reaches the gas-oil ratio, so Rs has\nno step there at any gas-oil ratio; false takes it from the matched\nsaturation-pressure correlation (default: true)",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "formation_volume_factor": {
             "anyOf": [
               {
@@ -1087,7 +1094,7 @@
                 "type": "null"
               }
             ],
-            "description": "Bubble point; shift in MPa"
+            "description": "The saturation-pressure correlation; shift in MPa. It is the bubble\npoint unless solution_gas_ratio is matched and\nbubble_point_on_solution_gas is on"
           },
           "solution_gas_ratio": {
             "anyOf": [
@@ -1098,7 +1105,7 @@
                 "type": "null"
               }
             ],
-            "description": "Rs below the matched bubble point, held between zero and the gas-oil\nratio; shift in Sm3/Sm3"
+            "description": "Rs below the bubble point, held between zero and the gas-oil ratio;\nshift in Sm3/Sm3"
           }
         },
         "type": "object"
@@ -5508,7 +5515,7 @@
       "name": "Proprietary"
     },
     "title": "GraphSolve Engine API",
-    "version": "1.0.99"
+    "version": "1.0.100"
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "openapi": "3.1.0",
