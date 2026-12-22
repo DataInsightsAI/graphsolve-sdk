@@ -4,7 +4,7 @@
 //! Run `python emit/emit_rust.py` after a spec change; CI fails if this
 //! file and the spec disagree.
 //!
-//! Engine API version: 1.0.100
+//! Engine API version: 1.0.101
 //! Tools: 122
 
 use serde::{Deserialize, Serialize};
