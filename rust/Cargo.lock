@@ -380,7 +380,7 @@ dependencies = [
 
 [[package]]
 name = "graphsolve"
-version = "1.0.100"
+version = "1.0.102"
 dependencies = [
  "anyhow",
  "clap",
