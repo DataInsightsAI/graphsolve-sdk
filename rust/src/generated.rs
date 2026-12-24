@@ -4,7 +4,7 @@
 //! Run `python emit/emit_rust.py` after a spec change; CI fails if this
 //! file and the spec disagree.
 //!
-//! Engine API version: 1.0.100
+//! Engine API version: 1.0.102
 //! Tools: 122
 
 use serde::{Deserialize, Serialize};
@@ -2545,9 +2545,10 @@ pub struct OptimiseNetworkParams {
     /// (default 1)}`; `maximise_revenue` `{terms: \[{phase, price   (per kSm³),
     /// elements}\]}`; `minimise_pressure_drop` and   `minimise_power_consumption`
     /// `{elements, weight}`;   `minimise_deviation` `{observations: \[{element,
-    /// quantity,   measured_value, weight}\]}`. A `phase` is `oil`, `water`, `gas`,
-    /// `free_gas`, `liquid` or `total_mass` (the total volumetric rate); a
-    /// `quantity` is `{"phase_rate": "<phase>"}` or one of `pressure`,
+    /// quantity,   measured_value, weight}\]}`; `maximise_expression` and
+    /// `minimise_expression` `{expression_id, weight}`. A `phase` is `oil`,
+    /// `water`, `gas`,   `free_gas`, `liquid` or `total_mass` (the total volumetric
+    /// rate); a   `quantity` is `{"phase_rate": "<phase>"}` or one of `pressure`,
     /// `temperature`, `pressure_drop`, `velocity`, `power`,   `pump_npsh_margin`,
     /// `pump_flow_range_margin`, `pump_motor_load`,   `pump_intake_gas_fraction`. -
     /// `constraints`: `{id, type, ...}` each, `type` one of
@@ -2560,9 +2561,18 @@ pub struct OptimiseNetworkParams {
     /// `pump_motor_load_upper_bound` and   `pump_intake_gas_fraction_upper_bound`
     /// (fractions), each `{elements,   limit}` held at every listed pump;
     /// `total_resource_limit`   `{variable_ids, limit}` on the sum of those
-    /// variables, in their   unit. - `settings`: `max_iter` (default 200), `tol`
-    /// (1e-4), `max_cpu_time`   (60 s), `print_level` (5), `gradient_method`
-    /// (`sensitivity`, the   default, or `finite_difference`) and
+    /// variables, in their   unit; `expression_upper_bound` and
+    /// `expression_lower_bound`   `{expression_id, limit}`, in the unit the
+    /// expression's formula   gives. - `expressions` (optional): `{id, expression,
+    /// operands: \[{key,   element, quantity}\]}` each, a named value for objective
+    /// terms and   constraints to refer to by `expression_id`. `expression` is a
+    /// formula over the operand keys with `+ - * /`, unary minus, brackets   and
+    /// numbers, such as `gas / oil` or `a + b - 0.5 * c`; each operand   reads one
+    /// quantity on one element, in that quantity's unit. Where a   ratio's
+    /// denominator can reach zero, bound a difference instead:   `gas - 150 * oil`
+    /// at most 0 in place of `gas / oil` at most 150. - `settings`: `max_iter`
+    /// (default 200), `tol` (1e-4), `max_cpu_time`   (60 s), `print_level` (5),
+    /// `gradient_method` (`sensitivity`, the   default, or `finite_difference`) and
     /// `degeneracy_check` (default   false; true probes the free directions at the
     /// answer and reports   flat ones in `diagnostics`, at about a network solve
     /// per variable).   `acceptable_tol` is accepted but not used: the   interior-
